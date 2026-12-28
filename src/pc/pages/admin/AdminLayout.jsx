@@ -19,21 +19,21 @@ import {
 } from '../../components/icons'
 
 const NAV = [
-  { to: '/pc/admin', end: true, label: 'Dashboard', icon: GridIcon },
-  { to: '/pc/admin/queue', label: 'Action Queue', icon: SparkIcon },
-  { to: '/pc/admin/assistant', label: 'Assistant', icon: SparkIcon },
-  { to: '/pc/admin/pipeline', label: 'Pipeline', icon: GridIcon },
-  { to: '/pc/admin/fees', label: 'Survey Fees', icon: TagIcon },
-  { to: '/pc/admin/jobs', label: 'All Jobs', icon: ListIcon },
-  { to: '/pc/admin/pending', label: 'Pending Approval', icon: CheckCircleIcon },
-  { to: '/pc/admin/sent', label: 'Sent to Customer', icon: SendIcon },
-  { to: '/pc/admin/guarantees', label: 'Guarantees', icon: CheckCircleIcon },
-  { to: '/pc/admin/calendar', label: 'Team Calendar', icon: CalendarIcon },
-  { to: '/pc/admin/knowledge', label: 'Knowledge Base', icon: ListIcon },
-  { to: '/pc/admin/instructions', label: 'Agent Instructions', icon: SparkIcon },
-  { to: '/pc/admin/pay', label: 'Surveyor Pay', icon: TagIcon, managerOnly: true },
-  { to: '/pc/admin/pricing', label: 'Price list', icon: TagIcon, managerOnly: true },
-  { to: '/pc/admin/settings', label: 'Settings', icon: GearIcon, managerOnly: true },
+  { to: '/office/surveys', end: true, label: 'Dashboard', icon: GridIcon },
+  { to: '/office/surveys/queue', label: 'Action Queue', icon: SparkIcon },
+  { to: '/office/surveys/assistant', label: 'Assistant', icon: SparkIcon },
+  { to: '/office/surveys/pipeline', label: 'Pipeline', icon: GridIcon },
+  { to: '/office/surveys/fees', label: 'Survey Fees', icon: TagIcon },
+  { to: '/office/surveys/jobs', label: 'All Jobs', icon: ListIcon },
+  { to: '/office/surveys/pending', label: 'Pending Approval', icon: CheckCircleIcon },
+  { to: '/office/surveys/sent', label: 'Sent to Customer', icon: SendIcon },
+  { to: '/office/surveys/guarantees', label: 'Guarantees', icon: CheckCircleIcon },
+  { to: '/office/surveys/calendar', label: 'Team Calendar', icon: CalendarIcon },
+  { to: '/office/surveys/knowledge', label: 'Knowledge Base', icon: ListIcon },
+  { to: '/office/surveys/instructions', label: 'Agent Instructions', icon: SparkIcon },
+  { to: '/office/surveys/pay', label: 'Surveyor Pay', icon: TagIcon, managerOnly: true },
+  { to: '/office/surveys/pricing', label: 'Price list', icon: TagIcon, managerOnly: true },
+  { to: '/office/surveys/settings', label: 'Settings', icon: GearIcon, managerOnly: true },
   { to: '/office', label: 'Back to HUBB Group', icon: GridIcon, group: true },
 ]
 
@@ -125,7 +125,7 @@ export default function AdminLayout() {
                     <>
                       <Icon />
                       <span className="flex-1">{n.label}</span>
-                      {n.to === '/pc/admin/queue' && queueCount > 0 && (
+                      {n.to === '/office/surveys/queue' && queueCount > 0 && (
                         <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${isActive ? 'bg-brand-black text-brand-yellow' : 'bg-brand-yellow text-brand-black'}`}>
                           {queueCount}
                         </span>
@@ -169,7 +169,7 @@ export default function AdminLayout() {
             </button>
             <Logo light />
           </div>
-          <NotificationBell jobPath={(id) => `/pc/admin/job/${id}`} />
+          <NotificationBell jobPath={(id) => `/office/surveys/job/${id}`} />
         </header>
 
         <main className="flex-1 overflow-y-auto">

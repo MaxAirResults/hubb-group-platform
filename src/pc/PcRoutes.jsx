@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { PcAuthProvider } from './context/AuthContext'
 import ProtectedRoute, { RoleHome } from './components/ProtectedRoute'
 import SurveyorLayout from './pages/surveyor/SurveyorLayout'
@@ -15,24 +15,9 @@ import EngineerToday from './pages/engineer/EngineerToday'
 import EngineerJobs from './pages/engineer/EngineerJobs'
 import EngineerJobDetail from './pages/engineer/EngineerJobDetail'
 import EngineerProfile from './pages/engineer/EngineerProfile'
-import AdminLayout from './pages/admin/AdminLayout'
-import Dashboard from './pages/admin/Dashboard'
-import AdminJobs from './pages/admin/AdminJobs'
-import AdminJobDetail from './pages/admin/AdminJobDetail'
-import PriceList from './pages/admin/PriceList'
-import Users from './pages/admin/Users'
-import Settings from './pages/admin/Settings'
-import Guarantees from './pages/admin/Guarantees'
-import Pipeline from './pages/admin/Pipeline'
-import ActionQueue from './pages/admin/ActionQueue'
-import SurveyorPay from './pages/admin/SurveyorPay'
-import TeamCalendar from './pages/admin/TeamCalendar'
-import Knowledge from './pages/admin/Knowledge'
-import SurveyFees from './pages/admin/SurveyFees'
-import AgentInstructions from './pages/admin/AgentInstructions'
-import Assistant from './pages/admin/Assistant'
 
 const STAFF = ['admin', 'owner', 'manager']
+const ToOffice = () => { const { pathname, search } = useLocation(); return <Navigate to={pathname.replace(/^\/pc\/admin/, '/office/surveys') + search} replace /> }
 
 // The surveys section (formerly the separate survey app), mounted under /pc.
 // Light theme, its own layouts, same database and sign-in as the rest.
@@ -62,25 +47,8 @@ export default function PcRoutes() {
             <Route path="job/:id" element={<EngineerJobDetail />} />
           </Route>
 
-          <Route path="admin" element={<ProtectedRoute allow={STAFF}><AdminLayout /></ProtectedRoute>}>
-            <Route index element={<Dashboard />} />
-            <Route path="jobs" element={<AdminJobs />} />
-            <Route path="pending" element={<AdminJobs title="Pending Approval" fixedStatus="quote_pending_approval" />} />
-            <Route path="sent" element={<AdminJobs title="Sent to Customer" fixedStatus="quote_sent" />} />
-            <Route path="job/:id" element={<AdminJobDetail />} />
-            <Route path="pipeline" element={<Pipeline />} />
-            <Route path="queue" element={<ActionQueue />} />
-            <Route path="assistant" element={<Assistant />} />
-            <Route path="fees" element={<SurveyFees />} />
-            <Route path="guarantees" element={<Guarantees />} />
-            <Route path="pay" element={<SurveyorPay />} />
-            <Route path="calendar" element={<TeamCalendar />} />
-            <Route path="knowledge" element={<Knowledge />} />
-            <Route path="instructions" element={<AgentInstructions />} />
-            <Route path="pricing" element={<PriceList />} />
-            <Route path="users" element={<Users />} />
-            <Route path="settings" element={<Settings />} />
-          </Route>
+          {/* The old admin section now lives inside the group office frame. */}
+          <Route path="admin/*" element={<ToOffice />} />
           <Route path="*" element={<RoleHome />} />
         </Routes>
       </div>

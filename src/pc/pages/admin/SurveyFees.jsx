@@ -70,7 +70,7 @@ export default function SurveyFees() {
               <div className="space-y-2">
                 {unpaid.map((j) => (
                   <div key={j.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-yellow/30 bg-neutral-900 p-4">
-                    <button onClick={() => navigate(`/pc/admin/job/${j.id}`)} className="min-w-0 flex-1 text-left">
+                    <button onClick={() => navigate(`/office/surveys/job/${j.id}`)} className="min-w-0 flex-1 text-left">
                       <p className="font-bold text-brand-white">{j.customer_name} <span className="text-xs font-normal text-white/40">{j.property_postcode}</span></p>
                       <p className="text-xs text-white/50">
                         {j.job_number} · Surveyed {fmt(j.survey_date) || '—'}
@@ -97,7 +97,7 @@ export default function SurveyFees() {
             ) : (
               <div className="space-y-1.5">
                 {paid.map((j) => (
-                  <button key={j.id} onClick={() => navigate(`/pc/admin/job/${j.id}`)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-neutral-900/50 p-3 text-left hover:bg-neutral-900">
+                  <button key={j.id} onClick={() => navigate(`/office/surveys/job/${j.id}`)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-neutral-900/50 p-3 text-left hover:bg-neutral-900">
                     <p className="font-semibold text-white/80">{j.customer_name} <span className="text-xs font-normal text-white/40">{j.job_number}</span></p>
                     <span className="text-xs font-semibold text-status-approved">Paid {fmt(j.survey_fee_paid_at)}</span>
                   </button>

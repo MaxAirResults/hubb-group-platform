@@ -20,7 +20,7 @@ export async function sendPush(userId, { title, body, url }) {
     const sb = admin()
     const { data: subs } = await sb.from('push_subscriptions').select('endpoint, subscription').eq('user_id', userId)
     if (!subs?.length) return
-    const payload = JSON.stringify({ title, body: body || '', url: url || '/pc/admin' })
+    const payload = JSON.stringify({ title, body: body || '', url: url || '/office/surveys' })
     await Promise.all(subs.map(async (s) => {
       try {
         await webpush.sendNotification(s.subscription, payload)

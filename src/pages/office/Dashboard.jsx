@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { isWorks } from '../../lib/status'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore, simulateGhlBooking } from '../../data/store'
 import { jobsIn, divisionById, invoicesIn, invoiceTotals, notificationsFor, recentActivity, runSheet, jobOnDay } from '../../data/queries'
@@ -41,7 +42,8 @@ export default function Dashboard() {
           <>
             {!isLive && (
               <Button variant="ghost" onClick={() => simulateGhlBooking(division.id)} title="Demo: what the GHL webhook will deliver">
-                <BoltIcon width="16" height="16" /> Simulate a GHL booking
+                <BoltIcon width="16" height="16" />
+      {!isAll && isWorks(division?.slug) && <SurveysSnapshot />} Simulate a GHL booking
               </Button>
             )}
             <Link to="/office/jobs/new" className="accent-bg inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-black hover:brightness-110">
@@ -208,5 +210,48 @@ function Head({ title, count, link, linkLabel }) {
       </h2>
       {link && <Link to={link} className="accent text-xs font-semibold">{linkLabel} →</Link>}
     </div>
+  )
+}
+
+
+// Property Care: the surveys half of the business at a glance, next to the works.
+function SurveysSnapshot() {
+  const [n, setN] = useState(null)
+  useEffect(() => {
+    let on = true
+    ;(async () => {
+      const { supabase } = await import('../../lib/supabase')
+      if (!supabase) return
+      const today = new Date().toISOString().slice(0, 10)
+      const week = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+      const [{ count: booked }, { count: pending }, { count: sent }, { count: free }] = await Promise.all([
+        supabase.from('survey_jobs').select('id', { count: 'exact', head: true }).eq('status', 'booked').gte('survey_date', today).lte('survey_date', week),
+        supabase.from('survey_jobs').select('id', { count: 'exact', head: true }).eq('status', 'quote_pending_approval'),
+        supabase.from('survey_jobs').select('id', { count: 'exact', head: true }).eq('status', 'quote_sent'),
+        supabase.from('survey_jobs').select('id', { count: 'exact', head: true }).eq('survey_type', 'free').gte('survey_date', today),
+      ])
+      if (on) setN({ booked: booked || 0, pending: pending || 0, sent: sent || 0, free: free || 0 })
+    })()
+    return () => { on = false }
+  }, [])
+  const Tile = ({ to, label, value }) => (
+    <Link to={to} className="rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10">
+      <p className="text-2xl font-extrabold text-white">{value ?? '–'}</p>
+      <p className="text-xs font-semibold text-white/50">{label}</p>
+    </Link>
+  )
+  return (
+    <section className="mb-6">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-white/40">Surveys</h2>
+        <Link to="/office/surveys" className="text-xs font-semibold accent">Open surveys →</Link>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Tile to="/office/surveys/jobs" label="Surveys booked, next 7 days" value={n?.booked} />
+        <Tile to="/office/surveys/pending" label="Quotes to approve" value={n?.pending} />
+        <Tile to="/office/surveys/sent" label="Quotes with customers" value={n?.sent} />
+        <Tile to="/office/surveys/jobs" label="Free surveys coming up" value={n?.free} />
+      </div>
+    </section>
   )
 }

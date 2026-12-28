@@ -24,7 +24,7 @@ export default function Settings() {
     const p = new URLSearchParams(window.location.search)
     if (p.get('xero') === 'connected') setXeroMsg(`Xero connected${p.get('org') ? ` to ${p.get('org')}` : ''} ✓`)
     else if (p.get('xero') === 'error') setXeroMsg(`Xero connection failed: ${p.get('msg') || 'unknown error'}`)
-    if (p.get('xero')) window.history.replaceState({}, '', '/pc/admin/settings')
+    if (p.get('xero')) window.history.replaceState({}, '', '/office/surveys/settings')
   }, [])
 
   async function loadXero() {

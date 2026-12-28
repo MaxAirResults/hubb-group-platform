@@ -40,9 +40,9 @@ export default async function handler(req, res) {
       const { data: owner } = await sb.from('pc_profiles').select('id').eq('role', 'owner').limit(1).maybeSingle()
       const { tenantName } = await exchangeCode(code, owner?.id || null)
       const q = tenantName ? `connected&org=${encodeURIComponent(tenantName)}` : 'connected'
-      return res.redirect(302, `/pc/admin/settings?xero=${q}`)
+      return res.redirect(302, `/office/surveys/settings?xero=${q}`)
     } catch (e) {
-      return res.redirect(302, `/pc/admin/settings?xero=error&msg=${encodeURIComponent(e.message.slice(0, 120))}`)
+      return res.redirect(302, `/office/surveys/settings?xero=error&msg=${encodeURIComponent(e.message.slice(0, 120))}`)
     }
   }
 

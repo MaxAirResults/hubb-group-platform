@@ -28,7 +28,7 @@ export async function alertMax(subject, detail, jobId) {
   }
 
   // 2) Push to staff phones (best-effort).
-  await pushStaff({ title: `⚠ ${subject}`, body: (detail || '').slice(0, 140), url: jobId ? `/pc/admin/job/${jobId}` : '/pc/admin/queue' })
+  await pushStaff({ title: `⚠ ${subject}`, body: (detail || '').slice(0, 140), url: jobId ? `/office/surveys/job/${jobId}` : '/office/surveys/queue' })
 
   // 3) Email to the Property Care inbox.
   try {

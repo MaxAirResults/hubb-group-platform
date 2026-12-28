@@ -4,6 +4,21 @@ import { DivisionProvider } from './context/DivisionContext'
 import ProtectedRoute, { RoleHome } from './components/ProtectedRoute'
 import ReleaseCheck from './components/ReleaseCheck'
 import PcRoutes from './pc/PcRoutes'
+import PcAdminShell from './pc/pages/admin/PcAdminShell'
+import PcDashboard from './pc/pages/admin/Dashboard'
+import PcJobs from './pc/pages/admin/AdminJobs'
+import PcJobDetail from './pc/pages/admin/AdminJobDetail'
+import PcPipeline from './pc/pages/admin/Pipeline'
+import PcActionQueue from './pc/pages/admin/ActionQueue'
+import PcAssistant from './pc/pages/admin/Assistant'
+import PcSurveyFees from './pc/pages/admin/SurveyFees'
+import PcGuarantees from './pc/pages/admin/Guarantees'
+import PcSurveyorPay from './pc/pages/admin/SurveyorPay'
+import PcTeamCalendar from './pc/pages/admin/TeamCalendar'
+import PcKnowledge from './pc/pages/admin/Knowledge'
+import PcAgentInstructions from './pc/pages/admin/AgentInstructions'
+import PcPriceList from './pc/pages/admin/PriceList'
+import PcSettings from './pc/pages/admin/Settings'
 
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
@@ -74,6 +89,26 @@ export default function App() {
               <Route path="person/:id" element={<Person />} />
               <Route path="integrations" element={<Integrations />} />
               <Route path="divisions" element={<Divisions />} />
+
+              {/* Property Care surveys and quotes, inside the same frame. */}
+              <Route path="surveys" element={<PcAdminShell />}>
+                <Route index element={<PcDashboard />} />
+                <Route path="jobs" element={<PcJobs />} />
+                <Route path="pending" element={<PcJobs title="Pending Approval" fixedStatus="quote_pending_approval" />} />
+                <Route path="sent" element={<PcJobs title="Sent to Customer" fixedStatus="quote_sent" />} />
+                <Route path="job/:id" element={<PcJobDetail />} />
+                <Route path="pipeline" element={<PcPipeline />} />
+                <Route path="queue" element={<PcActionQueue />} />
+                <Route path="assistant" element={<PcAssistant />} />
+                <Route path="fees" element={<PcSurveyFees />} />
+                <Route path="guarantees" element={<PcGuarantees />} />
+                <Route path="pay" element={<PcSurveyorPay />} />
+                <Route path="calendar" element={<PcTeamCalendar />} />
+                <Route path="knowledge" element={<PcKnowledge />} />
+                <Route path="instructions" element={<PcAgentInstructions />} />
+                <Route path="pricing" element={<PcPriceList />} />
+                <Route path="settings" element={<PcSettings />} />
+              </Route>
             </Route>
 
             <Route path="/field" element={<ProtectedRoute allow={FIELD}><FieldLayout /></ProtectedRoute>}>

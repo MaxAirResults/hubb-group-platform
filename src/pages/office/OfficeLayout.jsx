@@ -14,7 +14,7 @@ const NAV = [
   { to: '/office/jobs', label: 'All jobs', icon: ListIcon },
   { to: '/office/schedule', label: 'Schedule', icon: CalendarIcon },
   { to: '/office/materials', label: 'Materials', icon: TagIcon, works: true },
-  { to: '/pc/admin', label: 'Surveys & quotes', icon: ListIcon, works: true, owner: true },
+  { to: '/office/surveys', label: 'Surveys & quotes', icon: ListIcon, works: true, owner: true },
   { to: '/office/invoices', label: 'Invoices', icon: FileIcon },
   { to: '/office/customers', label: 'Customers', icon: PersonIcon },
   { to: '/office/pay', label: 'Engineer pay', icon: PoundIcon, admin: true },
@@ -27,13 +27,40 @@ const NAV = [
   { to: '/office/divisions', label: 'Divisions', icon: LayersIcon, owner: true },
 ]
 
+// Property Care has two halves. The surveys pages (from the former survey app)
+// sit under their own heading; the works pages under another; company items last.
+const SURVEYS = [
+  { to: '/office/surveys', end: true, label: 'Surveys home', icon: GridIcon },
+  { to: '/office/surveys/pipeline', label: 'Pipeline', icon: BoltIcon },
+  { to: '/office/surveys/jobs', label: 'Survey jobs', icon: ListIcon },
+  { to: '/office/surveys/pending', label: 'Quotes to approve', icon: FileIcon },
+  { to: '/office/surveys/pricing', label: 'Price list', icon: TagIcon },
+  { to: '/office/surveys/fees', label: 'Survey fees', icon: PoundIcon },
+  { to: '/office/surveys/guarantees', label: 'Guarantees', icon: FileIcon },
+  { to: '/office/surveys/calendar', label: 'Surveyor calendar', icon: CalendarIcon },
+  { to: '/office/surveys/pay', label: 'Surveyor pay', icon: PoundIcon, admin: true },
+  { to: '/office/surveys/queue', label: 'Action queue', icon: SparkIcon },
+  { to: '/office/surveys/assistant', label: 'Assistant', icon: SparkIcon },
+  { to: '/office/surveys/settings', label: 'Survey settings', icon: GearIcon, admin: true },
+]
+const WORKS_PATHS = ['/office', '/office/board', '/office/jobs', '/office/schedule', '/office/materials', '/office/invoices', '/office/customers', '/office/pay', '/office/timesheets']
+
 export default function OfficeLayout() {
   const { profile, signOut } = useAuth()
   const { division, isAll, role, isGroupOwner } = useDivision()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
 
-  const items = NAV.filter((n) => (!n.admin || role === 'admin') && (!n.owner || isGroupOwner) && (!n.works || isAll || isWorks(division?.slug)))
+  const allowed = (n) => (!n.admin || role === 'admin') && (!n.owner || isGroupOwner) && (!n.works || isAll || isWorks(division?.slug))
+  const items = NAV.filter(allowed)
+  // Property Care: three headed groups. Everyone else: the flat list.
+  const sections = !isAll && isWorks(division?.slug)
+    ? [
+        { title: 'Surveys', items: SURVEYS.filter(allowed) },
+        { title: 'Works', items: items.filter((n) => WORKS_PATHS.includes(n.to)) },
+        { title: 'Company', items: items.filter((n) => !WORKS_PATHS.includes(n.to)) },
+      ]
+    : [{ title: null, items }]
   const subtitle = isAll ? 'Group' : division?.name
 
   return (
@@ -44,19 +71,26 @@ export default function OfficeLayout() {
           <DivisionSwitcher />
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {items.map((n) => {
-            const Icon = n.icon
-            return (
-              <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-                    isActive ? 'accent-bg text-black' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
-                <Icon width="18" height="18" />
-                {n.label}
-              </NavLink>
-            )
-          })}
+        <nav className="flex-1 overflow-y-auto p-3">
+          {sections.map((sec, i) => (
+            <div key={sec.title || i} className={i ? 'mt-4' : ''}>
+              {sec.title && <p className="mb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-white/35">{sec.title}</p>}
+              <div className="space-y-1">
+                {sec.items.map((n) => {
+                  const Icon = n.icon
+                  return (
+                    <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                          isActive ? 'accent-bg text-black' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
+                      <Icon width="18" height="18" />
+                      {n.label}
+                    </NavLink>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         <div className="border-t border-white/10 p-4">

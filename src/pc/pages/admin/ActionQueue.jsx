@@ -104,7 +104,7 @@ export default function ActionQueue() {
               <div key={item.id} className={card}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <button onClick={() => navigate(`/pc/admin/job/${item.job_id}`)} className="truncate text-base font-bold text-brand-white hover:text-brand-yellow">
+                    <button onClick={() => navigate(`/office/surveys/job/${item.job_id}`)} className="truncate text-base font-bold text-brand-white hover:text-brand-yellow">
                       {job.customer_name || 'Unnamed customer'}
                     </button>
                     <p className="truncate text-xs text-white/50">{job.property_address || '—'}</p>
@@ -128,7 +128,7 @@ export default function ActionQueue() {
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   {item.mode === 'task' ? (
-                    <button onClick={() => navigate(`/pc/admin/job/${item.job_id}`)} className="rounded-lg bg-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-black">{meta.cta || 'Open job'}</button>
+                    <button onClick={() => navigate(`/office/surveys/job/${item.job_id}`)} className="rounded-lg bg-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-black">{meta.cta || 'Open job'}</button>
                   ) : item.mode === 'endpoint' ? (
                     <button onClick={() => runEndpoint(item)} disabled={busyId === item.id || !job.customer_email} className="rounded-lg bg-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-black disabled:opacity-50">
                       {busyId === item.id ? 'Sending…' : (meta.cta || 'Send')}

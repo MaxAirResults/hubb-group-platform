@@ -232,7 +232,7 @@ export default function TeamCalendar() {
             {selectedEvents.map((ev, i) => (
               <div
                 key={i}
-                onClick={() => ev.jobId && navigate(`/pc/admin/job/${ev.jobId}`)}
+                onClick={() => ev.jobId && navigate(`/office/surveys/job/${ev.jobId}`)}
                 className={`flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 ${ev.jobId ? 'cursor-pointer hover:bg-white/[0.07]' : ''}`}
               >
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ev.color }} />

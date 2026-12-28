@@ -117,7 +117,7 @@ export default function Pipeline() {
                       draggable
                       onDragStart={(e) => { setDragId(j.id); e.dataTransfer.effectAllowed = 'move'; startAutoScroll() }}
                       onDragEnd={() => { setDragId(null); setOverCol(null); stopAutoScroll() }}
-                      onClick={() => navigate(`/pc/admin/job/${j.id}`)}
+                      onClick={() => navigate(`/office/surveys/job/${j.id}`)}
                       className={`cursor-grab rounded-xl border border-white/10 bg-white/5 p-3 text-left hover:border-white/20 hover:bg-white/[0.07] active:cursor-grabbing ${dragId === j.id ? 'opacity-40' : ''}`}
                     >
                       <p className="truncate text-sm font-bold text-brand-white">{j.customer_name}</p>

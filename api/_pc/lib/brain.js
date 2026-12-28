@@ -178,7 +178,7 @@ export async function runBrain() {
       : `${created} item${created === 1 ? '' : 's'} ready for your approval`
     const { data: staff } = await sb.from('pc_profiles').select('id').in('role', ['admin', 'owner', 'manager']).not('active', 'is', false)
     if (staff?.length) await sb.from('notifications').insert(staff.map((s) => ({ user_id: s.id, type: 'brain', message: `🧠 ${msg}` })))
-    await pushStaff({ title: 'HUBB Brain', body: msg, url: '/pc/admin/queue' })
+    await pushStaff({ title: 'HUBB Brain', body: msg, url: '/office/surveys/queue' })
   }
 
   return { due: due.length, created, suppressed, replies: replies.length }

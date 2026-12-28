@@ -23,7 +23,7 @@ export default function QuoteV2() {
   const navigate = useNavigate()
   const { user, role } = useAuth()
   const isStaff = STAFF.includes(role)
-  const backPath = isStaff ? `/pc/admin/job/${id}` : `/pc/surveyor/job/${id}`
+  const backPath = isStaff ? `/office/surveys/job/${id}` : `/pc/surveyor/job/${id}`
 
   const [job, setJob] = useState(null)
   const [quote, setQuote] = useState(null)

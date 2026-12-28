@@ -66,7 +66,7 @@ export default function Dashboard() {
 
       {actionCount > 0 && (
         <button
-          onClick={() => navigate('/pc/admin/queue')}
+          onClick={() => navigate('/office/surveys/queue')}
           className="mb-6 flex w-full items-center justify-between gap-4 rounded-xl border border-brand-yellow/40 bg-brand-yellow/10 p-5 text-left transition hover:bg-brand-yellow/15"
         >
           <div className="flex items-center gap-4">

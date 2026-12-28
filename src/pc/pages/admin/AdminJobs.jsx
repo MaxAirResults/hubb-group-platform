@@ -95,7 +95,7 @@ export default function AdminJobs({ title = 'All Jobs', fixedStatus = null }) {
             return (
               <button
                 key={j.id}
-                onClick={() => navigate(`/pc/admin/job/${j.id}`)}
+                onClick={() => navigate(`/office/surveys/job/${j.id}`)}
                 className="w-full rounded-xl border border-white/10 bg-white/5 p-4 text-left active:bg-white/10"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -146,7 +146,7 @@ export default function AdminJobs({ title = 'All Jobs', fixedStatus = null }) {
                 return (
                   <tr
                     key={j.id}
-                    onClick={() => navigate(`/pc/admin/job/${j.id}`)}
+                    onClick={() => navigate(`/office/surveys/job/${j.id}`)}
                     className="cursor-pointer bg-neutral-950 transition hover:bg-white/5"
                   >
                     <Td className="font-semibold text-brand-yellow">{j.job_number}</Td>

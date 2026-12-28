@@ -477,7 +477,7 @@ export default function AdminJobDetail() {
       const out = await r.json()
       if (!r.ok) throw new Error(out.error || 'Delete failed')
       reloadAggregate?.()
-      navigate('/pc/admin/jobs')
+      navigate('/office/surveys/jobs')
     } catch (e) {
       setError(e.message)
       setBusy(false)
@@ -505,7 +505,7 @@ export default function AdminJobDetail() {
   if (!job) {
     return (
       <div className="p-8">
-        <BackLink onClick={() => navigate('/pc/admin/jobs')} />
+        <BackLink onClick={() => navigate('/office/surveys/jobs')} />
         <p className="mt-6 text-white/60">Job not found.</p>
       </div>
     )
@@ -525,7 +525,7 @@ export default function AdminJobDetail() {
 
   return (
     <div className="p-6 lg:p-8">
-      <BackLink onClick={() => navigate('/pc/admin/jobs')} />
+      <BackLink onClick={() => navigate('/office/surveys/jobs')} />
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div>

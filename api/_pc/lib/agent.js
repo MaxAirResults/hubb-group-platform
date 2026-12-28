@@ -200,7 +200,7 @@ export async function runAgent({ limit = 7 } = {}) {
     const msg = `${messages} repl${messages === 1 ? 'y' : 'ies'} to approve${flags ? `, ${flags} to check` : ''}`
     const { data: staff } = await sb.from('pc_profiles').select('id').in('role', ['admin', 'owner', 'manager']).not('active', 'is', false)
     if (staff?.length) await sb.from('notifications').insert(staff.map((s) => ({ user_id: s.id, type: 'brain', message: `🧠 ${msg}` })))
-    await pushStaff({ title: 'HUBB Brain', body: msg, url: '/pc/admin/queue' })
+    await pushStaff({ title: 'HUBB Brain', body: msg, url: '/office/surveys/queue' })
   }
   return { processed, messages, flags, stageFixes }
 }

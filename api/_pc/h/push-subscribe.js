@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   catch (e) { return res.status(e.status || 401).json({ error: e.message }) }
 
   if (req.body?.test) {
-    await sendPush(user.id, { title: 'HUBB Property Care', body: 'Push notifications are working on this device ✓', url: '/pc/admin' })
+    await sendPush(user.id, { title: 'HUBB Property Care', body: 'Push notifications are working on this device ✓', url: '/office/surveys' })
     return res.status(200).json({ ok: true, test: true })
   }
 

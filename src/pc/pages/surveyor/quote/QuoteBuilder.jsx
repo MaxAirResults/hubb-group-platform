@@ -33,7 +33,7 @@ export default function QuoteBuilder() {
   const navigate = useNavigate()
   const { user, role } = useAuth()
   const isStaff = ['admin', 'owner', 'manager'].includes(role)
-  const backPath = isStaff ? `/pc/admin/job/${id}` : `/pc/surveyor/job/${id}`
+  const backPath = isStaff ? `/office/surveys/job/${id}` : `/pc/surveyor/job/${id}`
 
   const [job, setJob] = useState(null)
   const [survey, setSurvey] = useState(null)

@@ -44,7 +44,7 @@ export default async function handler(req, res) {
       await audit('quote_submitted', `${quote.quote_number} submitted for approval (${gbp(quote.total_inc_vat)} inc VAT)`)
       const { data: admins } = await sb.from('pc_profiles').select('email, full_name').in('role', ['admin', 'owner']).eq('active', true)
       if (admins?.length && process.env.GMAIL_USER) {
-        const text = `${caller.profile?.full_name || 'A surveyor'} has a quote waiting for approval.\n\nCustomer: ${job.customer_name}\nAddress: ${job.property_address}, ${job.property_postcode}\nQuote: ${quote.quote_number} - ${gbp(quote.total_inc_vat)} inc VAT\n${(lines || []).some((l) => l.office_to_price) ? '\nSome lines are marked "Office to price" and need a price before it can go out.\n' : ''}\nOpen it: ${appUrl}/pc/admin/job/${job.id}`
+        const text = `${caller.profile?.full_name || 'A surveyor'} has a quote waiting for approval.\n\nCustomer: ${job.customer_name}\nAddress: ${job.property_address}, ${job.property_postcode}\nQuote: ${quote.quote_number} - ${gbp(quote.total_inc_vat)} inc VAT\n${(lines || []).some((l) => l.office_to_price) ? '\nSome lines are marked "Office to price" and need a price before it can go out.\n' : ''}\nOpen it: ${appUrl}/office/surveys/job/${job.id}`
         try { await mailer().sendMail({ from: `"HUBB Group Property Care" <${process.env.GMAIL_USER}>`, to: admins.map((a) => a.email).join(', '), subject: `Quote ${quote.quote_number} needs approval - ${job.customer_name}`, text }) } catch (e) { console.error('approval email', e.message) }
       }
       return res.status(200).json({ ok: true })

@@ -2,7 +2,7 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Spinner from './Spinner'
 
-const homeFor = (role) => (role === 'surveyor' ? '/pc/surveyor' : role === 'engineer' ? '/field' : role ? '/pc/admin' : '/')
+const homeFor = (role) => (role === 'surveyor' ? '/pc/surveyor' : role === 'engineer' ? '/field' : role ? '/office/surveys' : '/')
 
 // Same contract as the old app's guard, but roles come from the Property
 // Care membership. Someone with no Property Care role is sent back to the

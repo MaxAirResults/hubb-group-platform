@@ -39,7 +39,7 @@ export default function SurveyForm() {
   const [stepError, setStepError] = useState([])
 
   // Where to return to when closing — office users came from the admin page.
-  const backPath = isStaff ? `/pc/admin/job/${id}` : `/pc/surveyor/job/${id}`
+  const backPath = isStaff ? `/office/surveys/job/${id}` : `/pc/surveyor/job/${id}`
 
   // Editable right up until the quote is submitted for approval. Locked
   // (read-only) once it's under review or beyond — UNLESS the office has

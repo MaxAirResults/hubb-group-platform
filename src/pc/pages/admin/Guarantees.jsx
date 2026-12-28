@@ -106,7 +106,7 @@ export default function Guarantees() {
             {filtered.length === 0 ? (
               <tr><td colSpan={7} className="px-4 py-6 text-center text-white/40">No guarantees.</td></tr>
             ) : filtered.map((r) => (
-              <tr key={r.id} onClick={() => navigate(`/pc/admin/job/${r.job_id}`)} className="cursor-pointer hover:bg-white/5">
+              <tr key={r.id} onClick={() => navigate(`/office/surveys/job/${r.job_id}`)} className="cursor-pointer hover:bg-white/5">
                 <td className="px-4 py-3 font-semibold text-brand-white">{r.certificate_number}</td>
                 <td className="px-4 py-3">{r.customer_name}</td>
                 <td className="px-4 py-3 text-white/60">{r.property_address}</td>
