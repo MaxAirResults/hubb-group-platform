@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer'
 import { admin, requireUser } from '../lib/supabaseAdmin.js'
 import { signatureHtml, signatureAttachments } from '../lib/signature.js'
 import { worksFromSurvey } from '../../_lib/worksFromSurvey.js'
+import { moveFreeSurveyCard } from '../lib/freeSurveyCard.js'
 
 export const maxDuration = 30
 const BUCKET = 'survey-files'
@@ -75,6 +76,7 @@ export default async function handler(req, res) {
       }
       await sb.from('survey_jobs').update({ status: 'quote_sent', pipeline_stage: 'quote_sent', updated_at: now }).eq('id', job.id)
       await audit('quote_sent', `${quote.quote_number} emailed to ${to} (${gbp(fresh.total_inc_vat)} inc VAT)`)
+      if (job.survey_type === 'free') { try { await moveFreeSurveyCard(job, 'sent', { value: fresh.total_inc_vat }) } catch (e) { console.error('GHL card', e.message) } }
       return res.status(200).json({ ok: true, valid_until: fresh.valid_until })
     }
 
@@ -86,6 +88,7 @@ export default async function handler(req, res) {
       const stage = r === 'accepted' ? 'accepted' : r === 'declined' ? 'lost' : 'quote_sent'
       await sb.from('survey_jobs').update({ status, pipeline_stage: stage, updated_at: now }).eq('id', job.id)
       await audit('quote_response', r ? `${quote.quote_number} ${r} by the customer` : `${quote.quote_number} response cleared`)
+      if (job.survey_type === 'free' && r) { try { await moveFreeSurveyCard(job, r, { value: quote.total_inc_vat }) } catch (e) { console.error('GHL card', e.message) } }
       let works = null
       if (r === 'accepted') { try { works = await worksFromSurvey(sb, job.id, quote.id) } catch (e) { console.error('worksFromSurvey', e.message) } }
       return res.status(200).json({ ok: true, works })
