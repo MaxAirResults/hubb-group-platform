@@ -21,9 +21,11 @@ export default function ProtectedRoute({ allow, children }) {
 
 export function RoleHome() {
   const { profile, loading } = useAuth()
-  const { isField } = useDivision()
+  const { isField, role, division } = useDivision()
   if (loading) return <Loading />
   if (!profile) return <Navigate to="/login" replace />
+  // Property Care surveyors work in the surveys section (the former survey app).
+  if (role === 'surveyor' && division?.slug === 'property_care') return <Navigate to="/pc/surveyor" replace />
   return <Navigate to={isField ? '/field' : '/office'} replace />
 }
 

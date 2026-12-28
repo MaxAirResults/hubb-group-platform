@@ -6,6 +6,16 @@
   --color-brand-black: #000000;
   --color-brand-yellow: #f5c518;
   --color-brand-white: #ffffff;
+  /* status badge colours used by the surveys section */
+  --color-status-booked: #3b82f6;
+  --color-status-progress: #f5c518;
+  --color-status-complete: #8b5cf6;
+  --color-status-pending: #f97316;
+  --color-status-approved: #22c55e;
+  --color-status-sent: #14b8a6;
+  --color-status-accepted: #15803d;
+  --color-status-declined: #ef4444;
+  --color-status-rejected: #ef4444;
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 

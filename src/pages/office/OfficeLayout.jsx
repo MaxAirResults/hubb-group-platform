@@ -14,6 +14,7 @@ const NAV = [
   { to: '/office/jobs', label: 'All jobs', icon: ListIcon },
   { to: '/office/schedule', label: 'Schedule', icon: CalendarIcon },
   { to: '/office/materials', label: 'Materials', icon: TagIcon, works: true },
+  { to: '/pc/admin', label: 'Surveys & quotes', icon: ListIcon, works: true },
   { to: '/office/invoices', label: 'Invoices', icon: FileIcon },
   { to: '/office/customers', label: 'Customers', icon: PersonIcon },
   { to: '/office/pay', label: 'Engineer pay', icon: PoundIcon, admin: true },

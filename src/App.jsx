@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext'
 import { DivisionProvider } from './context/DivisionContext'
 import ProtectedRoute, { RoleHome } from './components/ProtectedRoute'
 import ReleaseCheck from './components/ReleaseCheck'
+import PcRoutes from './pc/PcRoutes'
 
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
@@ -97,6 +98,9 @@ export default function App() {
             <Route path="/doc/invoice/:id/:invoiceId?" element={<ProtectedRoute><InvoiceDoc /></ProtectedRoute>} />
             <Route path="/doc/pay/:divisionId/:profileId/:month" element={<ProtectedRoute allow={OFFICE}><PayStatementDoc /></ProtectedRoute>} />
             <Route path="/doc/timesheet/:divisionId/:profileId/:month" element={<ProtectedRoute allow={OFFICE}><TimesheetDoc /></ProtectedRoute>} />
+
+            {/* Property Care surveys and quotes (the former survey app). */}
+            <Route path="/pc/*" element={<PcRoutes />} />
 
             {/* The customer's payment page - no sign-in, the link is the key. */}
             <Route path="/pay/:number" element={<PayPage />} />
