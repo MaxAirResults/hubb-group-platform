@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.local
+.vercel
+.DS_Store
+supabase/FIRST-LOGIN.txt
+.env*
+supabase/GHL-WEBHOOK-URL.txt
+livestate.json

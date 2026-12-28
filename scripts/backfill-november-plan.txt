@@ -1,0 +1,187 @@
+
+DRY RUN - November backfill from GHL (49 GHL invoices, 100 calendar events)
+
+Remove (4): LD-2026-0010 Test Customer, LD-2026-0014 Martin Astley, LD-2026-0015 Martin Astley, LD-2026-0045 Max Huxter-Holland
+
+Merge duplicates into the first job (9):
+  LD-2026-0036 (2026-11-13) -> LD-2026-0021 Glenn Drain
+  LD-2026-0031 (2026-11-11) -> LD-2026-0028 Edward Cole
+  LD-2026-0035 (2026-11-12) -> LD-2026-0033 Stephen Edwards
+  LD-2026-0040 (2026-11-13) -> LD-2026-0033 Stephen Edwards
+  LD-2026-0043 (2026-11-16) -> LD-2026-0039 Jodie Miller
+  LD-2026-0053 (2026-11-19) -> LD-2026-0039 Jodie Miller
+  LD-2026-0060 (2026-11-20) -> LD-2026-0039 Jodie Miller
+  LD-2026-0055 (2026-11-20) -> LD-2026-0041 Brenda Hiillier
+  LD-2026-0056 (2026-11-20) -> LD-2026-0051 Maruice Champion
+
+Create jobs for invoiced customers booked before the webhook (10):
+  Robert Heslop              CM8 2TY   booked 2026-10-29 09:00  engineer ?
+  Karl King                  RM16 2RP  booked 2026-10-29 11:00  engineer Ali
+  Sue Drury                  CM7 1EG   booked 2026-10-27 09:00  engineer Dean
+  Scott Savage               CO10 0PA  booked 2026-11-05 09:00  engineer ?
+  Deepa Anappara             CO4 5FG   booked 2026-11-05 09:00  engineer ?
+  Ryan Halloran              HP3 9BD   booked 2026-11-05 09:00  engineer ?
+  Mark Adams                 CM77 8HZ  booked 2026-11-05 09:00  engineer Ali
+  Direct Leak Detection Ltd  N1 7AA    booked 2026-11-06 09:00  engineer Ali
+  Leah Lapwood               CO1 1HN   booked 2026-11-09 09:00  engineer Ali
+  Hugo Mortimer              CO4 9AD   booked 2026-11-10 09:00  engineer ?
+
+Visits + invoices (49):
+  LD-2026-0002 Stephen Brown
+     day 1 2026-11-02  Dean        1.5h           gas x0  GHL 000576 £  198.00 paid  pay £74.25
+     day 2 2026-11-03  Dean+Ali   15.0h           gas x1  GHL 000587 £ 2400.00 paid  pay £867.50
+  NEW Robert Heslop
+     day 1 2026-11-02  ??          6.5h           gas x1  GHL 000579 £ 1278.00 paid  pay £471.75
+  LD-2026-0005 Kelly Webb
+     day 1 2026-11-02  Ali         1.0h           gas x0  GHL 000581 £  132.00 paid  pay £49.50
+  LD-2026-0001 David Livesely
+     day 1 2026-11-02  Ali         8.0h           gas x1  GHL 000582 £ 1356.00 paid  pay £521.00
+  NEW Karl King
+     day 1 2026-11-03  Ali         3.5h           gas x0  GHL 000585 £  484.97 paid  pay £173.25
+  LD-2026-0011 Adrian Diaper
+     day 1 2026-11-04  Ali         4.0h           gas x0  GHL 000588 £  528.00 paid  pay £198.00
+  NEW Sue Drury
+     day 1 2026-11-04  Dean       28.0h           gas x1  GHL 000589 £ 4476.00 paid  pay £1511.00
+  LD-2026-0017 Jessica Abel
+     day 1 2026-11-04  Dean        8.0h           gas x1  GHL 000590 £ 1356.00 paid  pay £521.00
+  NEW Scott Savage
+     day 1 2026-11-05  ??          8.0h +1.5h ooh gas x1  GHL 000591 £ 1770.00 paid  pay £633.75
+  LD-2026-0003 Leigh Duffy
+     day 1 2026-11-05  Dean        2.0h           gas x0  GHL 000592 £  264.00 paid  pay £99.00
+  NEW Deepa Anappara
+     day 1 2026-11-05  ??          6.0h           gas x1  GHL 000593 £ 1296.00 paid  pay £501.00
+  NEW Ryan Halloran
+     day 1 2026-11-05  ??          7.0h           gas x0  GHL 000594 £ 1109.00 paid  pay £346.50
+  NEW Mark Adams
+     day 1 2026-11-05  Ali        10.5h           gas x1  GHL 000595 £ 1735.19 paid  pay £644.75
+  LD-2026-0023 Kat Marshall
+     day 1 2026-11-06  Dean        4.0h           gas x1  GHL 000596 £  828.00 paid  pay £323.00
+     day 2 2026-11-07  Dean       12.0h           gas x2  GHL 000597 £ 2184.00 paid  pay £844.00
+  NEW Direct Leak Detection Ltd
+     day 1 2026-11-09  Ali         8.0h           gas x1  GHL 000600 £ 1645.44 sent  pay £575.00
+  NEW Leah Lapwood
+     day 1 2026-11-09  Ali           0h +4.5h ooh gas x0  GHL 000601 £  724.79 sent  pay £263.25
+  NEW Hugo Mortimer
+     day 1 2026-11-10  ??            0h +11.0h ooh gas x1  GHL 000602 £ 2016.00 paid  pay £768.50
+  LD-2026-0019 Vinny Fazio
+     day 1 2026-11-10  ??          6.5h           gas x1  GHL 000603 £ 1278.00 paid  pay £471.75
+  LD-2026-0028 Edward Cole
+     day 1 2026-11-10  Ali         7.0h           gas x2  GHL 000605 £ 1524.00 paid  pay £596.50
+     day 2 2026-11-11  Luke        3.5h           gas x0  GHL 000612 £  462.00 paid  pay £173.25
+  LD-2026-0016 Pimpa Langley
+     day 1 2026-11-10  Luke        4.0h           gas x0  GHL 000607 £  528.00 paid  pay £198.00
+  LD-2026-0024 Colin Jones
+     day 1 2026-11-11  Luke        2.5h           gas x0  GHL 000608 £  330.00 paid  pay £123.75
+  LD-2026-0021 Glenn Drain
+     day 1 2026-11-11  Ali         4.0h           gas x0  GHL 000610 £  528.00 paid  pay £198.00
+     day 2 2026-11-13  Ali         5.0h           gas x1  GHL 000623 £  960.00 paid  pay £372.50
+  LD-2026-0029 Leigh Bayley
+     day 1 2026-11-11  Dean        6.0h           gas x1  GHL 000611 £ 1092.00 paid  pay £422.00
+  LD-2026-0037 Karen Harris
+     day 1 2026-11-12  Luke        2.5h           gas x0  GHL 000613 £  330.00 sent  pay £123.75
+  LD-2026-0026 Chantelle Rothery
+     day 1 2026-11-12  ??          2.5h           gas x0  GHL 000614 £  330.00 sent  pay £123.75
+  LD-2026-0030 Tony Drayan
+     day 1 2026-11-12  Ali         5.0h           gas x1  GHL 000616 £  960.00 sent  pay £372.50
+  LD-2026-0032 Kevin Devoti
+     day 1 2026-11-12  Dean        6.0h           gas x1  GHL 000617 £ 1092.00 paid  pay £422.00
+  LD-2026-0025 Oliver Green
+     day 1 2026-11-12  ??          7.5h +2.0h ooh gas x1  GHL 000618 £ 1662.00 paid  pay £613.25
+  LD-2026-0039 Jodie Miller
+     day 1 2026-11-13  Luke        6.0h +14.0h ooh gas x4  GHL 000620 £ 4464.00 paid  pay £1679.00
+     day 2 2026-11-17  Luke       16.0h +14.0h ooh gas x8  GHL 000627 £ 6864.00 sent  pay £2674.00
+     day 3 2026-11-19  Luke       16.0h +2.0h ooh gas x0  GHL 000635 £ 3552.00 sent  pay £1062.00
+  LD-2026-0027 Joy Field
+     day 1 2026-11-13  Dean        2.0h           gas x0  GHL 000621 £  264.00 paid  pay £99.00
+  LD-2026-0033 Stephen Edwards
+     day 1 2026-11-13  ??          8.0h           gas x1  GHL 000622 £ 1416.00 paid  pay £521.00
+  LD-2026-0041 Brenda Hiillier
+     day 1 2026-11-16  Dean        5.5h           gas x1  GHL 000624 £ 1026.00 paid  pay £397.25
+     day 2 2026-11-18  Dean       16.0h           gas x1  GHL 000632 £ 2060.00 sent  pay £917.00
+     day 3 2026-11-20  Dean       12.0h           gas x0  GHL 000637 £ 1944.00 sent  pay £594.00
+  LD-2026-0034 Adele Henderson
+     day 1 2026-11-16  Ali         7.5h           gas x1  GHL 000625 £ 1470.00 paid  pay £563.75
+     day 2 2026-11-17  Ali         5.5h           gas x0  GHL 000630 £  858.00 paid  pay £321.75
+  LD-2026-0042 Samantha Kew
+     day 1 2026-11-17  Ali         1.0h           gas x0  GHL 000626 £  156.00 paid  pay £58.50
+  LD-2026-0047 Louise Kerton
+     day 1 2026-11-17  Luke        2.0h           gas x0  GHL 000628 £  312.00 sent  pay £117.00
+  LD-2026-0046 Michael Nicolaou
+     day 1 2026-11-17  Dean        3.5h           gas x1  GHL 000629 £  846.00 paid  pay £329.75
+  LD-2026-0051 Maruice Champion
+     day 1 2026-11-18  Luke        5.0h           gas x1  GHL 000631 £ 1140.00 paid  pay £417.50
+     day 2 2026-11-20  Luke        4.5h           gas x0  GHL 000636 £ 1068.00 paid  pay £263.25
+  LD-2026-0050 Tom Eslamian
+     day 1 2026-11-19  Dean        4.5h           gas x0  GHL 000633 £  702.00 sent  pay £263.25
+  LD-2026-0052 Richard Connolly
+     day 1 2026-11-19  Ali         6.0h           gas x1  GHL 000634 £ 1236.00 paid  pay £476.00
+
+  Totals: invoiced £66235.39 (paid £46811.16, outstanding £19424.23), engineer pay £24351.00
+
+Assign engineer from the GHL calendar (21):
+  LD-2026-0005 Kelly Webb                 2026-11-05 -> Ali
+  LD-2026-0016 Pimpa Langley              2026-11-10 -> Luke
+  LD-2026-0021 Glenn Drain                2026-11-11 -> Ali
+  LD-2026-0024 Colin Jones                2026-11-11 -> Luke
+  LD-2026-0027 Joy Field                  2026-11-13 -> Dean
+  LD-2026-0028 Edward Cole                2026-11-09 -> Ali
+  LD-2026-0029 Leigh Bayley               2026-11-11 -> Dean
+  LD-2026-0030 Tony Drayan                2026-11-12 -> Ali
+  LD-2026-0032 Kevin Devoti               2026-11-12 -> Dean
+  LD-2026-0034 Adele Henderson            2026-11-16 -> Ali
+  LD-2026-0037 Karen Harris               2026-11-12 -> Luke
+  LD-2026-0038 Stell Steph and Philips    2026-11-12 -> Luke
+  LD-2026-0039 Jodie Miller               2026-11-12 -> Luke
+  LD-2026-0041 Brenda Hiillier            2026-11-16 -> Dean
+  LD-2026-0042 Samantha Kew               2026-11-17 -> Ali
+  LD-2026-0046 Michael Nicolaou           2026-11-17 -> Dean
+  LD-2026-0047 Louise Kerton              2026-11-17 -> Luke
+  LD-2026-0050 Tom Eslamian               2026-11-19 -> Dean
+  LD-2026-0051 Maruice Champion           2026-11-18 -> Luke
+  LD-2026-0052 Richard Connolly           2026-11-19 -> Ali
+  LD-2026-0058 Aston Beagrie              2026-11-23 -> Luke
+
+Past jobs with no GHL invoice - decide: cancel, or invoice missing (5):
+  LD-2026-0018 Anthony Tomes              2026-11-06 09:00 unassigned
+  LD-2026-0038 Stell Steph and Philips    2026-11-12 12:00 unassigned
+  LD-2026-0044 Joanna Booth               2026-11-18 09:00 unassigned
+  LD-2026-0048 Barbara Francioni          2026-11-17 09:00 unassigned
+  LD-2026-0054 Neil Cannons               2026-11-19 14:00 unassigned
+
+To check by hand (34):
+  GHL 000579 Robert Heslop 2026-11-02: engineer unknown - add to scripts/backfill-engineers.json
+  NEW Robert Heslop: £50.00 materials on GHL 000579 - no cost receipt, so no materials reimbursement in pay
+  NEW Karl King: £99.97 materials on GHL 000585 - no cost receipt, so no materials reimbursement in pay
+  LD-2026-0002 Stephen Brown: £100.00 materials on GHL 000587 - no cost receipt, so no materials reimbursement in pay
+  GHL 000589 Sue Drury 2026-11-04: 28 hr in one day looks like two engineers - all pay goes to Dean unless split in scripts/backfill-engineers.json
+  NEW Sue Drury: £400.00 materials on GHL 000589 - no cost receipt, so no materials reimbursement in pay
+  GHL 000591 Scott Savage 2026-11-05: engineer unknown - add to scripts/backfill-engineers.json
+  NEW Scott Savage: £100.00 materials on GHL 000591 - no cost receipt, so no materials reimbursement in pay
+  GHL 000593 Deepa Anappara 2026-11-05: engineer unknown - add to scripts/backfill-engineers.json
+  GHL 000594 Ryan Halloran 2026-11-05: engineer unknown - add to scripts/backfill-engineers.json
+  NEW Ryan Halloran: £154.17 materials on GHL 000594 - no cost receipt, so no materials reimbursement in pay
+  GHL 000595 Mark Adams 2026-11-05: 10.5 hr in one day looks like two engineers - all pay goes to Ali unless split in scripts/backfill-engineers.json
+  NEW Mark Adams: £40.99 materials on GHL 000595 - no cost receipt, so no materials reimbursement in pay
+  GHL 000597 Kat Marshall 2026-11-07: 12 hr in one day looks like two engineers - all pay goes to Dean unless split in scripts/backfill-engineers.json
+  NEW Direct Leak Detection Ltd: £121.20 materials on GHL 000600 - no cost receipt, so no materials reimbursement in pay
+  NEW Leah Lapwood: £18.99 materials on GHL 000601 - no cost receipt, so no materials reimbursement in pay
+  GHL 000602 Hugo Mortimer 2026-11-10: engineer unknown - add to scripts/backfill-engineers.json
+  GHL 000603 Vinny Fazio 2026-11-10: engineer unknown - add to scripts/backfill-engineers.json
+  LD-2026-0019 Vinny Fazio: £50.00 materials on GHL 000603 - no cost receipt, so no materials reimbursement in pay
+  GHL 000614 Chantelle Rothery 2026-11-12: engineer unknown - add to scripts/backfill-engineers.json
+  GHL 000618 Oliver Green 2026-11-12: engineer unknown - add to scripts/backfill-engineers.json
+  LD-2026-0025 Oliver Green: £50.00 materials on GHL 000618 - no cost receipt, so no materials reimbursement in pay
+  GHL 000620 Jodie Miller 2026-11-13: 20 hr in one day looks like two engineers - all pay goes to Luke unless split in scripts/backfill-engineers.json
+  LD-2026-0039 Jodie Miller: £100.00 materials on GHL 000620 - no cost receipt, so no materials reimbursement in pay
+  GHL 000622 Stephen Edwards 2026-11-13: engineer unknown - add to scripts/backfill-engineers.json
+  LD-2026-0033 Stephen Edwards: £50.00 materials on GHL 000622 - no cost receipt, so no materials reimbursement in pay
+  GHL 000627 Jodie Miller 2026-11-17: 30 hr in one day looks like two engineers - all pay goes to Luke unless split in scripts/backfill-engineers.json
+  LD-2026-0051 Maruice Champion: £50.00 materials on GHL 000631 - no cost receipt, so no materials reimbursement in pay
+  GHL 000632 Brenda Hiillier 2026-11-18: 16 hr in one day looks like two engineers - all pay goes to Dean unless split in scripts/backfill-engineers.json
+  GHL 000635 Jodie Miller 2026-11-19: 18 hr in one day looks like two engineers - all pay goes to Luke unless split in scripts/backfill-engineers.json
+  LD-2026-0039 Jodie Miller: £600.00 materials on GHL 000635 - no cost receipt, so no materials reimbursement in pay
+  LD-2026-0051 Maruice Champion: £305.00 materials on GHL 000636 - no cost receipt, so no materials reimbursement in pay
+  GHL 000637 Brenda Hiillier 2026-11-20: 12 hr in one day looks like two engineers - all pay goes to Dean unless split in scripts/backfill-engineers.json
+  LD-2026-0041 Brenda Hiillier: £300.00 materials on GHL 000637 - no cost receipt, so no materials reimbursement in pay
+
+Nothing written. Run with --apply to do it.

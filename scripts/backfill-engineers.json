@@ -1,0 +1,77 @@
+{
+  "_help": "engineer = who did the day (first name as it appears in Team). For a two-engineer day add helper + helper_hours. skip = leave this invoice out of the app.",
+  "000579": {
+    "skip": true,
+    "_why": "Robert Heslop - job not in November"
+  },
+  "000594": {
+    "skip": true,
+    "_why": "Ryan Halloran - job not in November"
+  },
+  "000591": {
+    "engineer": "Arron"
+  },
+  "000593": {
+    "engineer": "Arron"
+  },
+  "000603": {
+    "engineer": "Arron"
+  },
+  "000618": {
+    "engineer": "Arron"
+  },
+  "000622": {
+    "engineer": "Arron"
+  },
+  "000614": {
+    "engineer": "Dean"
+  },
+  "000602": {
+    "engineer": "Ali"
+  },
+  "000587": {
+    "engineer": "Dean",
+    "helper": "Ali",
+    "helper_hours": 7.5
+  },
+  "000589": {
+    "engineer": "Dean",
+    "helper": "",
+    "helper_hours": 0
+  },
+  "000595": {
+    "engineer": "Ali",
+    "helper": "",
+    "helper_hours": 0
+  },
+  "000597": {
+    "engineer": "Dean",
+    "helper": "",
+    "helper_hours": 0
+  },
+  "000620": {
+    "engineer": "Luke",
+    "helper": "",
+    "helper_hours": 0
+  },
+  "000627": {
+    "engineer": "Luke",
+    "helper": "",
+    "helper_hours": 0
+  },
+  "000632": {
+    "engineer": "Dean",
+    "helper": "",
+    "helper_hours": 0
+  },
+  "000635": {
+    "engineer": "Luke",
+    "helper": "",
+    "helper_hours": 0
+  },
+  "000637": {
+    "engineer": "Dean",
+    "helper": "",
+    "helper_hours": 0
+  }
+}
