@@ -139,13 +139,18 @@ def tables(idmap, dry):
             raise
         for r in rows:
             for c in drop: r.pop(c, None)
+            if src == 'pricing_templates':
+                # migration 025 renamed categories and units
+                r['category'] = {'mould_remediation': 'mould_treatment', 'survey': 'other'}.get(r['category'], r['category'])
+                if r.get('unit') == 'item': r['unit'] = 'each'
             for c in PROFILE_COLS.get(src, []):
                 if r.get(c): r[c] = idmap.get(r[c], r[c])
         print(f'  {src:<18} {len(rows):>5} rows -> {dst}')
         if dry or not rows: continue
         if dst == 'notifications':
-            # the job trigger just raised 'new job booked' alerts for every imported job; drop those, keep the real history
-            call(DST, f'/rest/v1/notifications?created_at=gte.{started}&id=not.in.({",".join(r["id"] for r in rows)})', 'DELETE', headers={'Prefer': 'return=minimal'})
+            # importing jobs fires the 'new job booked' trigger for every row; clear today's job_booked alerts,
+            # then the upsert below restores any real ones that were in the old app
+            call(DST, f'/rest/v1/notifications?type=eq.job_booked&created_at=gte.{started[:10]}', 'DELETE', headers={'Prefer': 'return=minimal'})
         upsert(dst, rows, key)
 
 # ── Files ────────────────────────────────────────────────────────────────

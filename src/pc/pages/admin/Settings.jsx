@@ -70,6 +70,9 @@ export default function Settings() {
       telephone: s.telephone || null,
       email: s.email || null,
       current_terms_version: s.current_terms_version || null,
+      quote_signoff_limit: s.quote_signoff_limit === '' || s.quote_signoff_limit == null ? null : Number(s.quote_signoff_limit),
+      deposit_pct: s.deposit_pct === '' || s.deposit_pct == null ? 20 : Number(s.deposit_pct),
+      quote_valid_days: s.quote_valid_days === '' || s.quote_valid_days == null ? 30 : Number(s.quote_valid_days),
       updated_at: new Date().toISOString(),
     })
     if (e) setError(e.message)
@@ -188,4 +191,14 @@ export default function Settings() {
       </div>
     </div>
   )
-}
+}<section className="rounded-xl border border-white/10 bg-white/5 p-5">
+        <h2 className="text-lg font-bold text-brand-white">Quotes</h2>
+        <p className="mt-1 text-sm text-white/50">Rules for the on-site quote generator.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          {field('Sign-off limit (£ inc VAT)', 'quote_signoff_limit', 'Quotes above this need office approval before they can be sent. Leave blank and every quote needs approval.')}
+          {field('Deposit (%)', 'deposit_pct', 'Default 20. Shown on the quote as the deposit to book.')}
+          {field('Quote valid for (days)', 'quote_valid_days', 'Default 30.')}
+        </div>
+      </section>
+
+      

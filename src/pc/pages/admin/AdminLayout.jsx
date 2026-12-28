@@ -32,7 +32,7 @@ const NAV = [
   { to: '/pc/admin/knowledge', label: 'Knowledge Base', icon: ListIcon },
   { to: '/pc/admin/instructions', label: 'Agent Instructions', icon: SparkIcon },
   { to: '/pc/admin/pay', label: 'Surveyor Pay', icon: TagIcon, managerOnly: true },
-  { to: '/pc/admin/pricing', label: 'Pricing Templates', icon: TagIcon, managerOnly: true },
+  { to: '/pc/admin/pricing', label: 'Price list', icon: TagIcon, managerOnly: true },
   { to: '/pc/admin/settings', label: 'Settings', icon: GearIcon, managerOnly: true },
   { to: '/office', label: 'Back to HUBB Group', icon: GridIcon, group: true },
 ]

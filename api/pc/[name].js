@@ -15,6 +15,7 @@ const handlers = {
   'reconcile-bookings': () => import('../_pc/h/reconcile-bookings.js'),
   'request-report-payment': () => import('../_pc/h/request-report-payment.js'),
   'send-email': () => import('../_pc/h/send-email.js'),
+  'send-quote': () => import('../_pc/h/send-quote.js'),
   'send-to-customer': () => import('../_pc/h/send-to-customer.js'),
   'send-whatsapp': () => import('../_pc/h/send-whatsapp.js'),
   'set-stage': () => import('../_pc/h/set-stage.js'),

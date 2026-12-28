@@ -753,7 +753,7 @@ export default function AdminJobDetail() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
-                      onClick={() => navigate(`/pc/surveyor/job/${id}/quote/${q.id}`)}
+                      onClick={() => navigate(`/pc/surveyor/job/${id}/${q.engine === 'v2' ? 'quote-v2' : 'quote'}/${q.id}`)}
                       className="rounded-lg border border-white/15 px-2.5 py-1 text-xs font-bold text-white/80 hover:bg-white/5"
                     >
                       Edit

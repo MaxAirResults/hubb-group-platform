@@ -12,6 +12,7 @@ export default function JobDetail() {
   const navigate = useNavigate()
   const [job, setJob] = useState(null)
   const [quote, setQuote] = useState(null)
+  const [quotes, setQuotes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -26,13 +27,14 @@ export default function JobDetail() {
       if (!active) return
       if (error) setError(error.message)
       setJob(data)
-      const { data: q } = await supabase
+      const { data: qs } = await supabase
         .from('quotes')
-        .select('quote_number, total_inc_vat, rejection_reason, sent_to_customer_at')
+        .select('id, quote_number, total_inc_vat, rejection_reason, sent_to_customer_at, engine, status, customer_response')
         .eq('job_id', id)
-        .maybeSingle()
+        .order('created_at', { ascending: false })
       if (!active) return
-      setQuote(q)
+      setQuote(qs?.[0] || null)
+      setQuotes(qs || [])
       setLoading(false)
     })()
     return () => {
@@ -114,7 +116,7 @@ export default function JobDetail() {
 
       {/* Section 2/3 — status-driven actions */}
       <div className="mt-6">
-        <ActionArea job={job} quote={quote} navigate={navigate} />
+        <ActionArea job={job} quotes={quotes} navigate={navigate} />
       </div>
     </div>
   )
@@ -143,17 +145,36 @@ const STATUS_NOTE = {
   },
 }
 
-function ActionArea({ job, quote, navigate }) {
+function ActionArea({ job, quotes = [], navigate }) {
   const go = (suffix) => () => navigate(`/pc/surveyor/job/${job.id}/${suffix}`)
+  const mine = quotes.find((q) => q.engine === 'v2')
+  const quoteBtn = job.status !== 'cancelled' && (
+    <button onClick={go(`quote-v2/${mine ? mine.id : 'new'}`)} className="w-full rounded-xl bg-brand-yellow py-4 text-base font-bold text-brand-black active:brightness-95">
+      {mine ? `Open quote ${mine.quote_number}${mine.status && mine.status !== 'draft' ? ` · ${mine.status.replace('_', ' ')}` : ''}` : 'Build a quote'}
+    </button>
+  )
+
+  if (job.survey_type === 'free') {
+    return (
+      <div className="space-y-3">
+        {quoteBtn}
+        <button onClick={go('survey')} className="w-full rounded-xl border border-white/20 py-3 text-base font-semibold text-brand-white active:bg-white/10">
+          Survey notes and photos (optional)
+        </button>
+      </div>
+    )
+  }
 
   if (['booked', 'in_progress'].includes(job.status)) {
     return (
-      <button
-        onClick={go('survey')}
-        className="w-full rounded-xl bg-brand-yellow py-4 text-base font-bold text-brand-black active:brightness-95"
-      >
-        {job.status === 'booked' ? 'Start Survey' : 'Continue Survey'}
-      </button>
+      <div className="space-y-3">
+        <button
+          onClick={go('survey')}
+          className="w-full rounded-xl bg-brand-yellow py-4 text-base font-bold text-brand-black active:brightness-95"
+        >
+          {job.status === 'booked' ? 'Start Survey' : 'Continue Survey'}
+        </button>
+      </div>
     )
   }
 
@@ -183,6 +204,8 @@ function ActionArea({ job, quote, navigate }) {
           {note.text}
         </p>
       )}
+
+      {quoteBtn}
 
       <button
         onClick={go('survey')}

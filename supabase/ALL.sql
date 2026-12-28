@@ -1341,9 +1341,11 @@ alter table price_history enable row level security;
 drop policy if exists price_history_staff on price_history;
 create policy price_history_staff on price_history for select to authenticated using (is_staff());
 create or replace function price_audit() returns trigger language plpgsql security definer set search_path = public as $$
+declare rec jsonb := case when TG_OP = 'DELETE' then to_jsonb(OLD) else to_jsonb(NEW) end;
 begin
+  -- pricing_templates rows carry id; price_item_costs rows carry item_id
   insert into price_history (item_id, table_name, op, changed_by, before, after)
-  values (coalesce(NEW.id, OLD.id, NEW.item_id, OLD.item_id), TG_TABLE_NAME, TG_OP, auth.uid(),
+  values (coalesce((rec->>'id')::uuid, (rec->>'item_id')::uuid), TG_TABLE_NAME, TG_OP, auth.uid(),
           case when TG_OP = 'INSERT' then null else to_jsonb(OLD) end,
           case when TG_OP = 'DELETE' then null else to_jsonb(NEW) end);
   if TG_OP = 'DELETE' then return OLD; end if;
@@ -1503,3 +1505,12 @@ create trigger quote_lines_recalc_trg after insert or update or delete on quote_
 
 -- Surveyors may now open quotes on their own jobs (the old policies already allow owns_job); the
 -- guards above are what stop them changing prices. Nothing else to loosen.
+
+
+-- ===== 026_surveyor_quotes.sql =====
+-- 026: a surveyor can open a job for a customer they meet on site (a free
+-- survey quoted in the home), assigned to themselves. Everything else about
+-- what a surveyor may do to a quote is enforced by the 025 guards.
+drop policy if exists jobs_insert_surveyor on survey_jobs;
+create policy jobs_insert_surveyor on survey_jobs for insert to authenticated
+  with check (assigned_surveyor_id = auth.uid() and auth_role() = 'surveyor');

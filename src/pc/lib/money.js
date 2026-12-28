@@ -41,8 +41,10 @@ export function categoryLabel(cat) {
 }
 
 export const UNITS = [
-  { value: 'item', label: 'item' },
+  { value: 'each', label: 'each' },
   { value: 'm2', label: 'm²' },
   { value: 'm', label: 'm' },
+  { value: 'day', label: 'day' },
+  { value: 'fixed', label: 'fixed' },
   { value: 'hr', label: 'hr' },
 ]

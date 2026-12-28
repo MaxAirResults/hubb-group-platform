@@ -9,6 +9,7 @@ import Availability from './pages/surveyor/Availability'
 import JobDetail from './pages/surveyor/JobDetail'
 import SurveyForm from './pages/surveyor/survey/SurveyForm'
 import QuoteBuilder from './pages/surveyor/quote/QuoteBuilder'
+import QuoteV2 from './pages/surveyor/quote/QuoteV2'
 import EngineerLayout from './pages/engineer/EngineerLayout'
 import EngineerToday from './pages/engineer/EngineerToday'
 import EngineerJobs from './pages/engineer/EngineerJobs'
@@ -18,7 +19,7 @@ import AdminLayout from './pages/admin/AdminLayout'
 import Dashboard from './pages/admin/Dashboard'
 import AdminJobs from './pages/admin/AdminJobs'
 import AdminJobDetail from './pages/admin/AdminJobDetail'
-import Pricing from './pages/admin/Pricing'
+import PriceList from './pages/admin/PriceList'
 import Users from './pages/admin/Users'
 import Settings from './pages/admin/Settings'
 import Guarantees from './pages/admin/Guarantees'
@@ -50,6 +51,9 @@ export default function PcRoutes() {
           <Route path="surveyor/job/:id/survey" element={<ProtectedRoute allow={['surveyor', ...STAFF]}><SurveyForm /></ProtectedRoute>} />
           <Route path="surveyor/job/:id/quote" element={<ProtectedRoute allow={STAFF}><QuoteBuilder /></ProtectedRoute>} />
           <Route path="surveyor/job/:id/quote/:quoteId" element={<ProtectedRoute allow={STAFF}><QuoteBuilder /></ProtectedRoute>} />
+          {/* The on-site generator: surveyors build it, the database keeps the prices honest. */}
+          <Route path="surveyor/job/:id/quote-v2" element={<ProtectedRoute allow={['surveyor', ...STAFF]}><QuoteV2 /></ProtectedRoute>} />
+          <Route path="surveyor/job/:id/quote-v2/:quoteId" element={<ProtectedRoute allow={['surveyor', ...STAFF]}><QuoteV2 /></ProtectedRoute>} />
 
           <Route path="engineer" element={<ProtectedRoute allow={['engineer']}><EngineerLayout /></ProtectedRoute>}>
             <Route index element={<EngineerToday />} />
@@ -73,7 +77,7 @@ export default function PcRoutes() {
             <Route path="calendar" element={<TeamCalendar />} />
             <Route path="knowledge" element={<Knowledge />} />
             <Route path="instructions" element={<AgentInstructions />} />
-            <Route path="pricing" element={<Pricing />} />
+            <Route path="pricing" element={<PriceList />} />
             <Route path="users" element={<Users />} />
             <Route path="settings" element={<Settings />} />
           </Route>
