@@ -54,9 +54,14 @@ export const TAG_SURVEY_PAYMENT = 'request-survey-payment'
 // survey_jobs in step with these so a booking/reschedule/cancel can never be
 // missed. (Remedial Works Schedule is excluded — that is works, not surveys.)
 export const SURVEY_CALENDARS = [
-  { name: 'Standard Damp Survey', id: 'XtilFRITPHQGZ9VFWnWN' },
-  { name: 'Advanced Damp Survey', id: 'lBrCF2jpbDyKknlRhfwv' },
+  { name: 'Standard Damp Survey', id: 'XtilFRITPHQGZ9VFWnWN', survey_type: 'standard' },
+  { name: 'Advanced Damp Survey', id: 'lBrCF2jpbDyKknlRhfwv', survey_type: 'advanced' },
+  // David's free surveys. Bookings land assigned to him, ready to quote on site.
+  { name: 'Free Home Survey', id: 'D2YOHeR59qtGoDxH4VJu', survey_type: 'free', assign_email: 'david.lucas@hubbgroupltd.co.uk' },
 ]
+// Until the old survey app is retired it still owns the paid calendars; this
+// app only syncs the free one, so no booking ends up as two jobs. Flip at cutover.
+export const FREE_ONLY_UNTIL_CUTOVER = true
 
 // WhatsApp template names (created by Max in GHL). Used by the template send.
 export const WA_TEMPLATE = {

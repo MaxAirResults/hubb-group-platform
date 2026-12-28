@@ -1,7 +1,7 @@
 import { admin, requireStaff } from '../lib/supabaseAdmin.js'
 import { ghl, ghlLocationId } from '../lib/ghl.js'
 import { parseApptDateTime } from '../lib/ghlTime.js'
-import { SURVEY_CALENDARS } from '../lib/ghlConfig.js'
+import { SURVEY_CALENDARS, FREE_ONLY_UNTIL_CUTOVER } from '../lib/ghlConfig.js'
 import { alertMax } from '../lib/alert.js'
 
 export const maxDuration = 60
@@ -34,7 +34,8 @@ export default async function handler(req, res) {
     const { data: jobs } = await sb.from('survey_jobs').select('id, job_number, customer_name, survey_date, survey_time, status, pipeline_stage, ghl_appointment_id').not('ghl_appointment_id', 'is', null)
     const byAppt = Object.fromEntries((jobs || []).map((j) => [j.ghl_appointment_id, j]))
 
-    for (const cal of SURVEY_CALENDARS) {
+    const calendars = FREE_ONLY_UNTIL_CUTOVER ? SURVEY_CALENDARS.filter((c) => c.survey_type === 'free') : SURVEY_CALENDARS
+    for (const cal of calendars) {
       let evs = []
       try {
         const r = await ghl(`/calendars/events?locationId=${loc}&calendarId=${cal.id}&startTime=${startMs}&endTime=${endMs}`)
@@ -64,7 +65,7 @@ export default async function handler(req, res) {
         if (!job) {
           // Booking in GHL with no app job — create it (unassigned; office assigns).
           changes.push({ kind: 'missing_job', customer: e.title || '(unknown)', when: `${date} ${time}`, calendar: cal.name, appt })
-          if (!dry) await createJobFromEvent(sb, e, date, time)
+          if (!dry) await createJobFromEvent(sb, e, date, time, cal)
           continue
         }
 
@@ -85,7 +86,7 @@ export default async function handler(req, res) {
     if (!dry && changes.length) {
       const lines = changes.map((c) => {
         if (c.kind === 'date_fix') return `• Date corrected: ${c.customer} (${c.job}) ${c.from} -> ${c.to}`
-        if (c.kind === 'missing_job') return `• NEW booking had no job — created (ASSIGN A SURVEYOR): ${c.customer} ${c.when} [${c.calendar}]`
+        if (c.kind === 'missing_job') return `• NEW booking — job created: ${c.customer} ${c.when} [${c.calendar}]`
         if (c.kind === 'cancel') return `• Cancelled in GHL — marked cancelled: ${c.customer} (${c.job}) ${c.when}`
         return `• ${c.kind}: ${c.detail || ''}`
       })
@@ -99,8 +100,10 @@ export default async function handler(req, res) {
 }
 
 // Create a survey job from a GHL calendar event (unassigned; office assigns).
-async function createJobFromEvent(sb, e, survey_date, survey_time) {
+async function createJobFromEvent(sb, e, survey_date, survey_time, cal = {}) {
   let contact = {}
+  let assigned = null
+  if (cal.assign_email) { const { data: p } = await sb.from('profiles').select('id').ilike('email', cal.assign_email).maybeSingle(); assigned = p?.id || null }
   try { const c = await ghl(`/contacts/${e.contactId}`); contact = c?.contact || {} } catch { /* use event title */ }
   const customerName = (contact.firstName || contact.lastName) ? `${contact.firstName || ''} ${contact.lastName || ''}`.trim() : (e.title || 'New booking')
   const address = contact.address1 ? [contact.address1, contact.city].filter(Boolean).join(', ') : (e.address || '')
@@ -113,8 +116,9 @@ async function createJobFromEvent(sb, e, survey_date, survey_time) {
       customer_name: customerName, customer_email: contact.email || '', customer_phone: contact.phone || '',
       property_address: address, property_postcode: contact.postalCode || '',
       survey_date, survey_time, ghl_contact_id: e.contactId || null, ghl_appointment_id: e.id,
+      pipeline_stage: 'booked', survey_type: cal.survey_type || null, assigned_surveyor_id: assigned,
     }).select().single()
-    if (!error) { await sb.from('audit_log').insert({ job_id: created.id, user_id: null, action: 'reconcile_created', detail: `Job created by reconciler from GHL booking (${survey_date} ${survey_time}) — needs a surveyor assigned` }); return created }
+    if (!error) { await sb.from('audit_log').insert({ job_id: created.id, user_id: null, action: 'reconcile_created', detail: `Job created by reconciler from GHL booking (${survey_date} ${survey_time})${assigned ? '' : ' — needs a surveyor assigned'}` }); return created }
     if (!/duplicate|unique/i.test(error.message)) throw error
   }
 }
