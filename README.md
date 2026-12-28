@@ -437,3 +437,11 @@ no customer invoice. The morning digest (`daily-digest`) goes to division
 admins too and lists works with no start date, materials not on site for jobs
 starting within 7 days, no crew booked, no day logged, and jobs untouched for
 5 days.
+
+## Surveys section (the former survey app, merged Dec 2026)
+
+`~/hubb-survey-platform` was lifted into this app: its screens live under `src/pc/` (routes `/pc/admin`, `/pc/surveyor`, `/pc/engineer`), its server routes under `api/_pc/h/*` behind one function `api/pc/[name].js`, its tables in this database (migration 024; `profiles` → view `pc_profiles`, `counters` → `pc_counters`, `settings` → `pc_settings`), its files in bucket `survey-files`. Roles come from Property Care membership (`auth_role()`, `is_staff()`); a group owner is `owner`. `scripts/import-pc.py` copies data from the old project (idempotent, ids preserved, profile ids remapped by email/name); run `--only tables` then `--only files` for a top-up, `--only verify` to compare counts.
+
+Price list + on-site quote generator (migration 025/026): `pricing_templates` extended (description = name, specification = plain line), `price_categories`, `price_item_costs` (admin/owner only, enforced by RLS), `price_history` (trigger). Quotes with `engine='v2'` are built in `src/pc/pages/surveyor/quote/QuoteV2.jsx`; the database guards (`quotes_guard`, `quote_lines_guard`, `quote_recalc`) copy list prices onto lines, block price edits by surveyors, require approval over `pc_settings.quote_signoff_limit` (null = always), block sending with "office to price" lines, and total per line with minimum charges and per-line VAT. Server actions in `api/_pc/h/send-quote.js` (submit / send / respond); an accepted quote becomes a works job via `api/_lib/worksFromSurvey.js`.
+
+Cutover checklist (old app → this one): top-up import; move the `/api/pc/cron-brain` and `/api/pc/reconcile-bookings` crons back into `vercel.json`; point the GHL booking webhook, Stripe webhook and Xero redirect at `/api/pc/*` here; reconnect Xero; redirect `hubb-survey.vercel.app`; keep the old Supabase project read-only for a year (signed quote links). Until then `api/pc-sync.js` still mirrors accepted paid quotes from the old database.
