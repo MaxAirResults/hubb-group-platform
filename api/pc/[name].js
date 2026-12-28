@@ -1,6 +1,8 @@
 // One Vercel function for the whole surveys section. The old app had one
 // function per route; here /api/pc/<name> dispatches to the same handlers,
 // which live under api/_pc (underscore = not deployed as functions).
+import { loadPcEnv } from '../_pc/lib/env.js'
+
 const handlers = {
   'agent-chat': () => import('../_pc/h/agent-chat.js'),
   'agent-command': () => import('../_pc/h/agent-command.js'),
@@ -28,6 +30,7 @@ export default async function handler(req, res) {
   const name = String(req.query.name || '')
   const load = handlers[name]
   if (!load) return res.status(404).json({ error: `Unknown endpoint ${name}` })
+  await loadPcEnv()
   const mod = await load()
   return mod.default(req, res)
 }
