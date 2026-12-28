@@ -19,7 +19,8 @@ export const GROUPS = [
   { key: 'making_good', label: 'Making good', hint: 'Plastering, decorating, putting things back' },
 ]
 
-export const toPence = (pounds) => Math.round((Number(pounds) || 0) * 100)
+// EPSILON nudge: 1.005 is stored as 1.00499999…, and must round up like the database does.
+export const toPence = (pounds) => Math.round(((Number(pounds) || 0) + Number.EPSILON) * 100)
 export const fromPence = (p) => (Number(p) || 0) / 100
 export const gbp = (pounds) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(pounds) || 0)
 export const gbpP = (pence) => gbp(fromPence(pence))
