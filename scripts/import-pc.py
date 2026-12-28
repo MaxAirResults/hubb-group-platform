@@ -78,10 +78,13 @@ def people(dry):
     divs, _ = call(DST, f'/rest/v1/divisions?select=id&slug=eq.{PC_SLUG}')
     pc_id = divs[0]['id']
     by_email = {p['email'].lower(): p for p in new}
+    norm = lambda n: ' '.join((n or '').lower().split())
+    by_name = {norm(p['full_name']): p for p in new}
     idmap = {}
     for p in old:
         em = (p.get('email') or '').lower()
-        g = by_email.get(em)
+        # same person, different email in the two apps (Harvey, Francesca): match on the full name
+        g = by_email.get(em) or by_name.get(norm(p['full_name']))
         if g:
             idmap[p['id']] = g['id']; print(f"  match  {p['full_name']:<24} -> existing login")
             if not dry and p.get('qualifications'):
@@ -130,7 +133,10 @@ TABLES = [
 def tables(idmap, dry):
     started = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())
     for src, dst, key, drop in TABLES:
-        rows = fetch_all(SRC, src, order=key)
+        try: rows = fetch_all(SRC, src, order=key)
+        except RuntimeError as e:
+            if '404' in str(e): print(f'  {src:<18}  (not in the old database, skipped)'); continue
+            raise
         for r in rows:
             for c in drop: r.pop(c, None)
             for c in PROFILE_COLS.get(src, []):
@@ -179,6 +185,7 @@ def verify():
     bad = 0
     for src, dst, *_ in TABLES:
         a, b = count(SRC, src), count(DST, dst)
+        if a is None: continue
         flag = '' if a == b else '  <-- differs'; bad += a != b
         print(f'  {src:<18} old {a!s:>5}  new {b!s:>5}{flag}')
     s, d = list_files(SRC), list_files(DST)
