@@ -117,6 +117,16 @@ export default function Settings() {
         {field('Guarantee terms version', 'current_terms_version', 'e.g. v1.0 — the version the customer signs against')}
       </div>
 
+      <section className="rounded-xl border border-white/10 bg-white/5 p-5">
+        <h2 className="text-lg font-bold text-brand-white">Quotes</h2>
+        <p className="mt-1 text-sm text-white/50">Rules for the on-site quote generator.</p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          {field('Sign-off limit (£ inc VAT)', 'quote_signoff_limit', 'Quotes above this need office approval before they can be sent. Leave blank and every quote needs approval.')}
+          {field('Deposit (%)', 'deposit_pct', 'Default 20. Shown on the quote as the deposit to book.')}
+          {field('Quote valid for (days)', 'quote_valid_days', 'Default 30.')}
+        </div>
+      </section>
+
       <div className="mt-6 flex items-center gap-3">
         <button onClick={save} disabled={saving} className="rounded-xl bg-brand-yellow px-6 py-3 text-sm font-bold text-brand-black disabled:opacity-60">
           {saving ? 'Saving…' : 'Save settings'}
@@ -191,14 +201,4 @@ export default function Settings() {
       </div>
     </div>
   )
-}<section className="rounded-xl border border-white/10 bg-white/5 p-5">
-        <h2 className="text-lg font-bold text-brand-white">Quotes</h2>
-        <p className="mt-1 text-sm text-white/50">Rules for the on-site quote generator.</p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          {field('Sign-off limit (£ inc VAT)', 'quote_signoff_limit', 'Quotes above this need office approval before they can be sent. Leave blank and every quote needs approval.')}
-          {field('Deposit (%)', 'deposit_pct', 'Default 20. Shown on the quote as the deposit to book.')}
-          {field('Quote valid for (days)', 'quote_valid_days', 'Default 30.')}
-        </div>
-      </section>
-
-      
+}
