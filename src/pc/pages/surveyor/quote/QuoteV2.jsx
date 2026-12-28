@@ -6,7 +6,7 @@ import Spinner from '../../../components/Spinner'
 import { generateQuoteV2Pdf } from '../../../lib/pdf/quoteV2Pdf'
 import {
   GROUPS, gbp, gbpP, toPence, lineTotalPence, totalsPence, unitShort, unitLabel,
-  QUOTE_STATUS, quoteStatus, cachePriceList, cachedPriceList, queueOp, flushOps, pendingOps, isNetworkError,
+  QUOTE_STATUS, quoteStatus, cachePriceList, cachedPriceList, cacheDraft, cachedDraft, queueOp, flushOps, pendingOps, isNetworkError,
 } from '../../../lib/pricelist'
 
 const BUCKET = 'survey-files'
@@ -100,10 +100,15 @@ export default function QuoteV2() {
       setQuote(q)
       const { data: ls } = await supabase.from('quote_lines').select('*').eq('quote_id', q.id).order('sort_order')
       setLines(ls || [])
+      cacheDraft(id, { job: j, quote: q, lines: ls || [] })
       setError('')
     } catch (e) {
-      const c = cachedPriceList()
-      if (isNetworkError(e) && c) { setItems(c.items); setCats(c.cats); setSettings(c.settings); setError(''); say('No signal - showing the saved price list') }
+      const c = cachedPriceList(); const d = cachedDraft(id)
+      if (isNetworkError(e) && c && d) {
+        setItems(c.items); setCats(c.cats); setSettings(c.settings)
+        setJob(d.job); setQuote(d.quote); setLines(d.lines); setError('')
+        say('No signal - working from the copy on this phone')
+      } else if (isNetworkError(e) && c) { setItems(c.items); setCats(c.cats); setSettings(c.settings); setError('No signal and this quote has not been opened on this phone before.') }
       else setError(e.message)
     } finally { setLoading(false) }
   }, [id, quoteId, isStaff, navigate, user?.id])
@@ -135,6 +140,7 @@ export default function QuoteV2() {
       const { data } = await supabase.from('quotes').select('*').eq('id', quote.id).single(); if (data) setQuote(data)
     }
   }
+  useEffect(() => { if (job && quote) cacheDraft(id, { job, quote, lines }) }, [id, job, quote, lines])
   const setLine = (lid, patch, save = true) => {
     const next = linesRef.current.map((l) => (l.id === lid ? { ...l, ...patch } : l))
     setLines(next)
@@ -191,8 +197,9 @@ export default function QuoteV2() {
   const send = async (to) => {
     setBusy('send')
     try {
-      if (!quote.pdf_path) { const doc = generateQuoteV2Pdf({ job, quote: { ...quote, deposit_pct: depositPct }, lines, surveyorName, settings, items }); await supabase.storage.from(BUCKET).upload(`${id}/documents/quote-${quote.quote_number}.pdf`, doc.output('blob'), { upsert: true, contentType: 'application/pdf' }) }
-      else { const doc = generateQuoteV2Pdf({ job, quote: { ...quote, deposit_pct: depositPct }, lines, surveyorName, settings, items }); await supabase.storage.from(BUCKET).upload(`${id}/documents/quote-${quote.quote_number}.pdf`, doc.output('blob'), { upsert: true, contentType: 'application/pdf' }) }
+      const doc = generateQuoteV2Pdf({ job, quote: { ...quote, deposit_pct: depositPct }, lines, surveyorName, settings, items })
+      const { error: upErr } = await supabase.storage.from(BUCKET).upload(`${id}/documents/quote-${quote.quote_number}.pdf`, doc.output('blob'), { upsert: true, contentType: 'application/pdf' })
+      if (upErr) throw new Error('Could not save the PDF - check the signal and try again')
       await api({ quoteId: quote.id, action: 'send', to })
       setSendSheet(false); say(`Quote emailed to ${to}`); await load()
     } catch (e) { say(e.message) } finally { setBusy('') }
@@ -370,8 +377,8 @@ function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked
         {!sent && needsApproval && !approved && !awaiting && lines.length > 0 && <Btn onClick={onSubmit} busy={busy === 'submit'}>Send to the office for approval</Btn>}
         {!sent && isStaff && (awaiting || (needsApproval && !approved)) && lines.length > 0 && <Btn onClick={onApprove} busy={busy === 'approve'} ghost>Approve this quote (office)</Btn>}
         {canSend && <Btn onClick={onSend} busy={busy === 'send'}>Email the quote to the customer</Btn>}
-        {sent && status !== 'accepted' && <Btn onClick={() => onRespond('accepted')} busy={busy === 'respond'}>Customer accepted</Btn>}
-        {sent && status !== 'declined' && status !== 'accepted' && <Btn onClick={() => onRespond('declined')} busy={busy === 'respond'} ghost>Customer declined</Btn>}
+        {(sent || canSend) && status !== 'accepted' && <Btn onClick={() => onRespond('accepted')} busy={busy === 'respond'}>{sent ? 'Customer accepted' : 'Customer accepted on site (no email)'}</Btn>}
+        {(sent || canSend) && status !== 'declined' && status !== 'accepted' && <Btn onClick={() => onRespond('declined')} busy={busy === 'respond'} ghost>Customer declined</Btn>}
         {sent && (status === 'accepted' || status === 'declined') && isStaff && <Btn onClick={() => onRespond(null)} busy={busy === 'respond'} ghost>Clear the response</Btn>}
       </div>
     </div>

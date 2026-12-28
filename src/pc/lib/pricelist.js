@@ -66,6 +66,11 @@ const CACHE = 'pc.pricelist.v1'
 export function cachePriceList(data) { try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), ...data })) } catch { /* full or private mode */ } }
 export function cachedPriceList() { try { return JSON.parse(localStorage.getItem(CACHE) || 'null') } catch { return null } }
 
+// The draft itself (job, quote, lines), per job, so it opens with no signal.
+const DRAFT = 'pc.quote.draft.'
+export function cacheDraft(jobId, data) { try { localStorage.setItem(DRAFT + jobId, JSON.stringify({ at: Date.now(), ...data })) } catch { /* ignore */ } }
+export function cachedDraft(jobId) { try { return JSON.parse(localStorage.getItem(DRAFT + jobId) || 'null') } catch { return null } }
+
 // Writes that failed while offline wait here and replay when the signal is back.
 const QUEUE = 'pc.quote.pending.v1'
 export function pendingOps() { try { return JSON.parse(localStorage.getItem(QUEUE) || '[]') } catch { return [] } }
@@ -94,7 +99,7 @@ export const isNetworkError = (e) => /fetch|network|offline|load failed/i.test(e
 export const CSV_COLUMNS = ['category', 'code', 'name', 'description', 'unit', 'price_ex_vat', 'vat_rate', 'minimum_charge', 'included', 'not_included', 'guarantee', 'cost_price', 'notes', 'active']
 export function parseCsv(text) {
   const rows = []; let row = [], cell = '', q = false
-  const s = text.replace(/\r\n?/g, '\n')
+  const s = text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n') // Excel adds a byte-order mark
   for (let i = 0; i < s.length; i++) {
     const c = s[i]
     if (q) { if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++ } else q = false } else cell += c }

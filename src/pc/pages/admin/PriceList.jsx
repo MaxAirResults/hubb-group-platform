@@ -73,7 +73,8 @@ export default function PriceList() {
       if (!catIn) { plan.skip.push({ row: i + 2, why: 'no category' }); continue }
       const slug = cats.find((c) => c.name.toLowerCase() === catIn.toLowerCase() || c.slug === slugify(catIn))?.slug || slugify(catIn)
       if (!cats.some((c) => c.slug === slug)) plan.newCats.add(JSON.stringify({ slug, name: catIn }))
-      const unit = unitIn(r.unit) || 'each'
+      const unit = unitIn(r.unit)
+      if (!unit) { plan.skip.push({ row: i + 2, why: `unit "${r.unit}" not recognised (use each, linear metre, square metre, day, fixed)` }); continue }
       const price = r.price_ex_vat === '' ? null : Number(String(r.price_ex_vat).replace(/[£,]/g, ''))
       if (price != null && Number.isNaN(price)) { plan.skip.push({ row: i + 2, why: `bad price "${r.price_ex_vat}"` }); continue }
       const num = (v) => (v === '' || v == null ? null : Number(String(v).replace(/[£,%]/g, '')))

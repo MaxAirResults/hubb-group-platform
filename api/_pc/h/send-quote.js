@@ -38,6 +38,7 @@ export default async function handler(req, res) {
 
   try {
     if (action === 'submit') {
+      if (quote.sent_to_customer_at || quote.customer_response) return res.status(400).json({ error: 'This quote has already gone to the customer' })
       if (!lines?.length) return res.status(400).json({ error: 'Add at least one item first' })
       const { error } = await sb.from('quotes').update({ submitted_for_approval_at: now, submitted_by: caller.user.id, rejected_at: null, rejection_reason: null }).eq('id', quote.id)
       if (error) return res.status(400).json({ error: clean(error.message) })
@@ -52,6 +53,7 @@ export default async function handler(req, res) {
     }
 
     if (action === 'send') {
+      if (quote.engine !== 'v2') return res.status(400).json({ error: 'Office-built quotes are sent from the job page' })
       const to = String(req.body.to || job.customer_email || '').trim()
       if (!to) return res.status(400).json({ error: 'The customer has no email address' })
       if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) return res.status(503).json({ error: 'Email sending is not connected' })
@@ -75,6 +77,7 @@ export default async function handler(req, res) {
         return res.status(500).json({ error: /Invalid login|Username and Password/i.test(e.message || '') ? 'Gmail rejected the login' : e.message })
       }
       await sb.from('survey_jobs').update({ status: 'quote_sent', pipeline_stage: 'quote_sent', updated_at: now }).eq('id', job.id)
+      if (to.toLowerCase() !== String(job.customer_email || '').toLowerCase()) await sb.from('survey_jobs').update({ customer_email: to }).eq('id', job.id)
       await audit('quote_sent', `${quote.quote_number} emailed to ${to} (${gbp(fresh.total_inc_vat)} inc VAT)`)
       if (job.survey_type === 'free') { try { await moveFreeSurveyCard(job, 'sent', { value: fresh.total_inc_vat }) } catch (e) { console.error('GHL card', e.message) } }
       return res.status(200).json({ ok: true, valid_until: fresh.valid_until })
@@ -82,7 +85,12 @@ export default async function handler(req, res) {
 
     if (action === 'respond') {
       const r = response === 'accepted' || response === 'declined' ? response : null
-      const { error } = await sb.from('quotes').update({ customer_response: r, customer_responded_at: r ? now : null }).eq('id', quote.id)
+      if (r && quote.engine !== 'v2' && !isStaff) return res.status(403).json({ error: 'Office-built quotes are marked from the job page' })
+      // A verbal answer on site with no email: the quote is "issued" now, and the database
+      // guard still refuses if approval or pricing is missing.
+      const patch = { customer_response: r, customer_responded_at: r ? now : null }
+      if (r && !quote.sent_to_customer_at) { patch.sent_to_customer_at = now; patch.sent_by = caller.user.id }
+      const { error } = await sb.from('quotes').update(patch).eq('id', quote.id)
       if (error) return res.status(400).json({ error: clean(error.message) })
       const status = r === 'accepted' ? 'accepted' : r === 'declined' ? 'declined' : 'quote_sent'
       const stage = r === 'accepted' ? 'accepted' : r === 'declined' ? 'lost' : 'quote_sent'
