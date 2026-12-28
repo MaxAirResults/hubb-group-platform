@@ -1,4 +1,4 @@
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import { admin } from './supabaseAdmin.js'
 
 // Server-side Web Push sender. Best-effort: never throws to the caller. Dead
