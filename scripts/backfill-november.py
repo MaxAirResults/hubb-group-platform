@@ -25,7 +25,11 @@ Dry run by default: prints the plan and writes nothing.
 import os, sys, json, re, datetime, pathlib, urllib.request, urllib.parse, collections
 
 APPLY = '--apply' in sys.argv
-FROM, TO = '2026-11-01', '2026-12-01'
+HOLD = '--hold-pay' in sys.argv   # create every pay item as 'held' so nothing is payable until the office has checked who did each day
+# Date range: --from YYYY-MM-DD --to YYYY-MM-DD (TO exclusive). Defaults to November 2026, the first backfill.
+def _arg(flag, default):
+    return sys.argv[sys.argv.index(flag) + 1] if flag in sys.argv and sys.argv.index(flag) + 1 < len(sys.argv) else default
+FROM, TO = _arg('--from', '2026-11-01'), _arg('--to', '2026-12-01')
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 for line in (ROOT / '.env.local').read_text().splitlines():
     if '=' in line and not line.startswith('#'):
@@ -42,7 +46,7 @@ PROFILE_BY_GHL_USER = {  # GHL user id -> app profile id
 }
 NAME = {'4e256f2f-16e4-4994-aed0-0a62b09b2506': 'Ali', '378358f2-edfc-48eb-8c39-514e7b8f479f': 'Dean', '378f7c32-07b7-4621-9470-61d0b1fb91c4': 'Luke',
         'a6370b6d-831f-43d2-bb44-fdab46d485db': 'Lewis', '16341c27-473a-4887-ab52-5a5cbb413227': 'Francesca', MAX: 'Max'}
-REMOVE_JOBS = {'LD-2026-0010', 'LD-2026-0014', 'LD-2026-0015', 'LD-2026-0045'}  # test customer, Astley duplicates, Max's own test booking
+REMOVE_JOBS = {'LD-2026-0010', 'LD-2026-0014', 'LD-2026-0015', 'LD-2026-0045'} if FROM == '2026-11-01' else set()  # November-only clean-up of test customer, Astley duplicates, Max's own test booking
 JOB_DESC_FIELDS = ('ssu6ocPY6EBLTYa48Txf', 'wWTikughdtuIbxhhBa4J', 'qZ0PYB2H3C7g86UkZtID')
 NEW_RATES = {'Leak detection - hourly rate': 130, 'Out-of-hours - hourly rate': 150}  # Max, 22 Nov 2026: rates went up mid-November
 # scripts/backfill-engineers.json: { "000579": {"engineer": "Dean"}, "000587": {"engineer": "Dean", "helper": "Ali", "helper_hours": 7.5} }
@@ -264,7 +268,7 @@ for vs in byjob.values():
                 'summary': v['summary'], 'office_notes': ('ENGINEER UNKNOWN - placeholder, fix in scripts/backfill-engineers.json. ' if not eng else '') + 'Backfilled from GHL - hours and gas taken from the GHL invoice, not a job sheet', 'continues': n < len(kept) + len(vs), 'submitted_at': f"{v['date']}T17:00:00+00:00"}
         vid = sb('visits', 'POST', vrow)[0]['id']
         irow = {'job_id': jid, 'division_id': DIV, 'visit_id': vid, 'number': number, 'status': 'paid' if v['paid'] else 'raised', 'auto': True, 'lines': v['lines'],
-                'subtotal': r2(v['subtotal']), 'vat': r2(v['total'] - v['subtotal']), 'total': r2(v['total']), 'raised_at': f"{v['date']}T17:00:00+00:00", 'payment_link': f"/pay/{number}",
+                'subtotal': r2(v['subtotal']), 'vat': r2(v['total'] - v['subtotal']), 'total': r2(v['total']), 'raised_at': f"{v['date']}T17:00:00+00:00", 'payment_link': None,
                 'paid_at': (inv.get('lastPaidAt') or inv.get('updatedAt') or now) if v['paid'] else None, 'paid_via': 'ghl' if v['paid'] else None,
                 'ghl_invoice_id': inv['_id'], 'ghl_invoice_number': inv.get('invoiceNumber'), 'ghl_status': inv.get('status'), 'ghl_sent_at': inv.get('createdAt'),
                 'notes': f"Day {n}, {v['date']}: backfilled from GHL invoice {inv.get('invoiceNumber')}"}
@@ -274,12 +278,12 @@ for vs in byjob.values():
             helper_labour = r2(hh * v['rate'] * LAB) if v['helper'] else 0
             sb('time_entries', 'POST', {'job_id': jid, 'division_id': DIV, 'profile_id': eng, 'date': v['date'], 'hours': v['hours'] - hh + v['ooh'], 'out_of_hours': v['ooh'] > 0, 'source': 'report', 'visit_id': vid, 'note': 'Backfilled from GHL'}, prefer='return=minimal')
             labour, gasp = r2(v['labour_total'] * LAB - helper_labour), r2(v['gas_total'] * GAS)
-            sb('pay_items', 'POST', {'job_id': jid, 'division_id': DIV, 'profile_id': eng, 'visit_id': vid, 'date': v['date'], 'earned': (inv.get('lastPaidAt') or v['date'])[:10] if v['paid'] else None, 'hours': v['hours'] - hh + v['ooh'],
-                                     'labour': labour, 'gas': gasp, 'materials': 0, 'materials_cost': 0, 'capped': False, 'total': r2(labour + gasp), 'status': 'due' if v['paid'] else 'held'}, prefer='return=minimal')
+            sb('pay_items', 'POST', {'job_id': jid, 'division_id': DIV, 'profile_id': eng, 'visit_id': vid, 'date': v['date'], 'earned': (inv.get('lastPaidAt') or v['date'])[:10] if (v['paid'] and not HOLD) else None, 'hours': v['hours'] - hh + v['ooh'],
+                                     'labour': labour, 'gas': gasp, 'materials': 0, 'materials_cost': 0, 'capped': False, 'total': r2(labour + gasp), 'status': 'due' if (v['paid'] and not HOLD) else 'held'}, prefer='return=minimal')
             if v['helper']:
                 sb('time_entries', 'POST', {'job_id': jid, 'division_id': DIV, 'profile_id': v['helper'], 'date': v['date'], 'hours': hh, 'out_of_hours': False, 'source': 'report', 'visit_id': vid, 'note': 'Second engineer - backfilled from GHL'}, prefer='return=minimal')
-                sb('pay_items', 'POST', {'job_id': jid, 'division_id': DIV, 'profile_id': v['helper'], 'visit_id': vid, 'date': v['date'], 'earned': (inv.get('lastPaidAt') or v['date'])[:10] if v['paid'] else None, 'hours': hh,
-                                         'labour': helper_labour, 'gas': 0, 'materials': 0, 'materials_cost': 0, 'capped': False, 'total': helper_labour, 'status': 'due' if v['paid'] else 'held'}, prefer='return=minimal')
+                sb('pay_items', 'POST', {'job_id': jid, 'division_id': DIV, 'profile_id': v['helper'], 'visit_id': vid, 'date': v['date'], 'earned': (inv.get('lastPaidAt') or v['date'])[:10] if (v['paid'] and not HOLD) else None, 'hours': hh,
+                                         'labour': helper_labour, 'gas': 0, 'materials': 0, 'materials_cost': 0, 'capped': False, 'total': helper_labour, 'status': 'due' if (v['paid'] and not HOLD) else 'held'}, prefer='return=minimal')
         act(jid, v['engineer'] or MAX, f"Day {n} - {v['hours'] + v['ooh']} hr{', tracer gas x' + str(v['bottles']) if v['bottles'] else ''} - backfilled from GHL invoice {inv.get('invoiceNumber')} (£{v['total']:.2f}, {inv.get('status')})")
         all_paid = all_paid and v['paid']; last = v
     nxt = future_appt(cid)
