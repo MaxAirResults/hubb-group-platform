@@ -11,6 +11,7 @@ import NotificationBell from '../../components/NotificationBell'
 // Mobile-first shell for the surveyor: content area + fixed bottom nav.
 // Fetches the surveyor's jobs once and shares them with the tabs.
 export default function SurveyorLayout() {
+  useEffect(() => { document.title = 'HUBB Group · Surveyor' }, [])
   const { user } = useAuth()
   const [jobs, setJobs] = useState(cachedJobs)
   const [loading, setLoading] = useState(() => cachedJobs().length === 0)

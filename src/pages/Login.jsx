@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { resetDemo } from '../data/store'
@@ -9,6 +9,7 @@ import Spinner from '../components/Spinner'
 // forgot-password mode. The only prototype addition is the demo-logins panel
 // at the bottom, which goes when real accounts exist.
 export default function Login() {
+  useEffect(() => { document.title = 'HUBB Group · Sign in' }, [])
   const { signIn, resetPassword, people, isLive } = useAuth()
   const navigate = useNavigate()
   const [mode, setMode] = useState('login')

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useDivision } from '../../context/DivisionContext'
 import Logo from '../../components/Logo'
@@ -12,6 +13,7 @@ const TABS = [
 
 // Mobile shell for engineers and surveyors. One division, no switcher.
 export default function FieldLayout() {
+  useEffect(() => { document.title = 'HUBB Group · Engineer' }, [])
   const { division } = useDivision()
   return (
     <div className="flex min-h-full flex-col bg-neutral-950">
