@@ -82,3 +82,7 @@ Recommendation: **installable web app (PWA), not the App Store**, for now.
 Week 1: security 1-4 (day 1), git remote + staging + headers (day 1), speed 1, 4, 5 (days 2-3), speed 2-3 (days 4-5).
 Week 2: Leak Detection fixes 1-6, speed 6-7, import script, data load, branding + domain.
 Week 3: pilot with 3 users (one office, one surveyor, one engineer), fix what they hit, then everyone.
+
+
+## Done 29 Dec (security)
+Items 1-5, 7-11 fixed (migrations 038-040, headers, lhr1, Xero state, Stripe signature when `STRIPE_WEBHOOK_SECRET` is set, pay privacy, PDF auth by header, old endpoints deleted). Engineers keep card-machine payments. Item 6 (WhatsApp command channel): server accepts the secret as an `x-agent-secret` header; the GHL workflow "New Workflow : 1791906425995" still sends it in the URL until its webhook action is edited to use a header.

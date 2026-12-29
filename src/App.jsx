@@ -3,57 +3,60 @@ import { AuthProvider } from './context/AuthContext'
 import { DivisionProvider } from './context/DivisionContext'
 import ProtectedRoute, { RoleHome } from './components/ProtectedRoute'
 import ReleaseCheck from './components/ReleaseCheck'
-import PcRoutes from './pc/PcRoutes'
-import PcAdminShell from './pc/pages/admin/PcAdminShell'
-import PcOverview from './pc/pages/admin/sections/PcOverview'
-import FreeSurveys from './pc/pages/admin/sections/FreeSurveys'
-import PaidSurveys from './pc/pages/admin/sections/PaidSurveys'
-import WorksHub from './pc/pages/admin/sections/WorksHub'
-import CloseHub from './pc/pages/admin/sections/CloseHub'
-import PayHub from './pc/pages/admin/sections/PayHub'
-import SettingsHub from './pc/pages/admin/sections/SettingsHub'
-import PcJobDetail from './pc/pages/admin/AdminJobDetail'
-import PcTeamCalendar from './pc/pages/admin/TeamCalendar'
-import PcPriceList from './pc/pages/admin/PriceList'
 
 import Login from './pages/Login'
-import ResetPassword from './pages/ResetPassword'
-import OfficeLayout from './pages/office/OfficeLayout'
-import Dashboard from './pages/office/Dashboard'
-import Todo from './pages/office/Todo'
-import Board from './pages/office/Board'
-import Jobs from './pages/office/Jobs'
-import NewJob from './pages/office/NewJob'
-import JobDetail from './pages/office/JobDetail'
-import Schedule from './pages/office/Schedule'
-import Pay from './pages/office/Pay'
-import Timesheets from './pages/office/Timesheets'
-import Materials from './pages/office/Materials'
-import Invoices from './pages/office/Invoices'
-import Customers from './pages/office/Customers'
-import Customer from './pages/office/Customer'
-import Settings from './pages/office/Settings'
-import Insights from './pages/office/Insights'
-import PayPage from './pages/PayPage'
-import PayStatementDoc from './pages/docs/PayStatementDoc'
-import TimesheetDoc from './pages/docs/TimesheetDoc'
-import ReportDoc from './pages/docs/ReportDoc'
-import InvoiceDoc from './pages/docs/InvoiceDoc'
-import Rates from './pages/office/Rates'
-import Team from './pages/office/Team'
-import Person from './pages/office/Person'
-import Integrations from './pages/office/Integrations'
-import Divisions from './pages/office/Divisions'
+import { lazy, Suspense } from 'react'
+const PcRoutes = lazy(() => import('./pc/PcRoutes'))
+// Every page is its own chunk: a surveyor's phone never downloads the office, and vice versa.
+const Boot = () => <div className="flex min-h-screen items-center justify-center bg-neutral-950"><div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-brand-yellow" /></div>
+const PcAdminShell = lazy(() => import('./pc/pages/admin/PcAdminShell'))
+const PcOverview = lazy(() => import('./pc/pages/admin/sections/PcOverview'))
+const FreeSurveys = lazy(() => import('./pc/pages/admin/sections/FreeSurveys'))
+const PaidSurveys = lazy(() => import('./pc/pages/admin/sections/PaidSurveys'))
+const WorksHub = lazy(() => import('./pc/pages/admin/sections/WorksHub'))
+const CloseHub = lazy(() => import('./pc/pages/admin/sections/CloseHub'))
+const PayHub = lazy(() => import('./pc/pages/admin/sections/PayHub'))
+const SettingsHub = lazy(() => import('./pc/pages/admin/sections/SettingsHub'))
+const PcJobDetail = lazy(() => import('./pc/pages/admin/AdminJobDetail'))
+const PcTeamCalendar = lazy(() => import('./pc/pages/admin/TeamCalendar'))
+const PcPriceList = lazy(() => import('./pc/pages/admin/PriceList'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword'))
+const OfficeLayout = lazy(() => import('./pages/office/OfficeLayout'))
+const Dashboard = lazy(() => import('./pages/office/Dashboard'))
+const Todo = lazy(() => import('./pages/office/Todo'))
+const Board = lazy(() => import('./pages/office/Board'))
+const Jobs = lazy(() => import('./pages/office/Jobs'))
+const NewJob = lazy(() => import('./pages/office/NewJob'))
+const JobDetail = lazy(() => import('./pages/office/JobDetail'))
+const Schedule = lazy(() => import('./pages/office/Schedule'))
+const Pay = lazy(() => import('./pages/office/Pay'))
+const Timesheets = lazy(() => import('./pages/office/Timesheets'))
+const Materials = lazy(() => import('./pages/office/Materials'))
+const Invoices = lazy(() => import('./pages/office/Invoices'))
+const Customers = lazy(() => import('./pages/office/Customers'))
+const Customer = lazy(() => import('./pages/office/Customer'))
+const Settings = lazy(() => import('./pages/office/Settings'))
+const Insights = lazy(() => import('./pages/office/Insights'))
+const PayPage = lazy(() => import('./pages/PayPage'))
+const PayStatementDoc = lazy(() => import('./pages/docs/PayStatementDoc'))
+const TimesheetDoc = lazy(() => import('./pages/docs/TimesheetDoc'))
+const ReportDoc = lazy(() => import('./pages/docs/ReportDoc'))
+const InvoiceDoc = lazy(() => import('./pages/docs/InvoiceDoc'))
+const Rates = lazy(() => import('./pages/office/Rates'))
+const Team = lazy(() => import('./pages/office/Team'))
+const Person = lazy(() => import('./pages/office/Person'))
+const Integrations = lazy(() => import('./pages/office/Integrations'))
+const Divisions = lazy(() => import('./pages/office/Divisions'))
+const FieldLayout = lazy(() => import('./pages/field/FieldLayout'))
+const Today = lazy(() => import('./pages/field/Today'))
+const MyJobs = lazy(() => import('./pages/field/MyJobs'))
+const FieldJobDetail = lazy(() => import('./pages/field/FieldJobDetail'))
+const Profile = lazy(() => import('./pages/field/Profile'))
+const FieldTimesheets = lazy(() => import('./pages/field/Timesheets'))
+const LeakReport = lazy(() => import('./pages/field/report/LeakReport'))
+const JobSheet = lazy(() => import('./pages/field/report/JobSheet'))
+const WorksDaySheet = lazy(() => import('./pages/field/report/WorksDaySheet'))
 
-import FieldLayout from './pages/field/FieldLayout'
-import Today from './pages/field/Today'
-import MyJobs from './pages/field/MyJobs'
-import FieldJobDetail from './pages/field/FieldJobDetail'
-import Profile from './pages/field/Profile'
-import FieldTimesheets from './pages/field/Timesheets'
-import LeakReport from './pages/field/report/LeakReport'
-import JobSheet from './pages/field/report/JobSheet'
-import WorksDaySheet from './pages/field/report/WorksDaySheet'
 
 const OFFICE = ['admin', 'manager']
 const FIELD = ['engineer', 'surveyor']
@@ -64,6 +67,7 @@ export default function App() {
       <DivisionProvider>
         <BrowserRouter>
           <ReleaseCheck />
+          <Suspense fallback={<Boot />}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/reset-password" element={<ResetPassword />} />
@@ -147,6 +151,7 @@ export default function App() {
 
             <Route path="*" element={<RoleHome />} />
           </Routes>
+          </Suspense>
         </BrowserRouter>
       </DivisionProvider>
     </AuthProvider>

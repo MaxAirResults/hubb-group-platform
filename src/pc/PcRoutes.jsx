@@ -1,24 +1,25 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { PcAuthProvider } from './context/AuthContext'
 import ProtectedRoute, { RoleHome } from './components/ProtectedRoute'
-import SurveyorLayout from './pages/surveyor/SurveyorLayout'
-import Today from './pages/surveyor/Today'
-import AllJobs from './pages/surveyor/AllJobs'
-import Profile from './pages/surveyor/Profile'
-import Availability from './pages/surveyor/Availability'
-import Prices from './pages/surveyor/Prices'
-import MyQuotes from './pages/surveyor/MyQuotes'
-import JobDetail from './pages/surveyor/JobDetail'
-import SurveyForm from './pages/surveyor/survey/SurveyForm'
-import QuoteBuilder from './pages/surveyor/quote/QuoteBuilder'
-import QuoteV2 from './pages/surveyor/quote/QuoteV2'
-import OrderForm from './pages/surveyor/quote/OrderForm'
-import FreeSurveySheet from './pages/surveyor/survey/FreeSurveySheet'
-import EngineerLayout from './pages/engineer/EngineerLayout'
-import EngineerToday from './pages/engineer/EngineerToday'
-import EngineerJobs from './pages/engineer/EngineerJobs'
-import EngineerJobDetail from './pages/engineer/EngineerJobDetail'
-import EngineerProfile from './pages/engineer/EngineerProfile'
+import { lazy, Suspense } from 'react'
+const SurveyorLayout = lazy(() => import('./pages/surveyor/SurveyorLayout'))
+const Today = lazy(() => import('./pages/surveyor/Today'))
+const AllJobs = lazy(() => import('./pages/surveyor/AllJobs'))
+const Profile = lazy(() => import('./pages/surveyor/Profile'))
+const Availability = lazy(() => import('./pages/surveyor/Availability'))
+const Prices = lazy(() => import('./pages/surveyor/Prices'))
+const MyQuotes = lazy(() => import('./pages/surveyor/MyQuotes'))
+const JobDetail = lazy(() => import('./pages/surveyor/JobDetail'))
+const SurveyForm = lazy(() => import('./pages/surveyor/survey/SurveyForm'))
+const QuoteBuilder = lazy(() => import('./pages/surveyor/quote/QuoteBuilder'))
+const QuoteV2 = lazy(() => import('./pages/surveyor/quote/QuoteV2'))
+const OrderForm = lazy(() => import('./pages/surveyor/quote/OrderForm'))
+const FreeSurveySheet = lazy(() => import('./pages/surveyor/survey/FreeSurveySheet'))
+const EngineerLayout = lazy(() => import('./pages/engineer/EngineerLayout'))
+const EngineerToday = lazy(() => import('./pages/engineer/EngineerToday'))
+const EngineerJobs = lazy(() => import('./pages/engineer/EngineerJobs'))
+const EngineerJobDetail = lazy(() => import('./pages/engineer/EngineerJobDetail'))
+const EngineerProfile = lazy(() => import('./pages/engineer/EngineerProfile'))
 
 const STAFF = ['admin', 'owner', 'manager']
 const ToOffice = () => { const { pathname, search } = useLocation(); return <Navigate to={pathname.replace(/^\/pc\/admin/, '/office/surveys') + search} replace /> }
@@ -29,6 +30,7 @@ export default function PcRoutes() {
   return (
     <PcAuthProvider>
       <div className="min-h-full">
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-neutral-950"><div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-brand-yellow" /></div>}>
         <Routes>
           <Route path="surveyor" element={<ProtectedRoute allow={['surveyor']}><SurveyorLayout /></ProtectedRoute>}>
             <Route index element={<Today />} />
@@ -59,6 +61,7 @@ export default function PcRoutes() {
           <Route path="admin/*" element={<ToOffice />} />
           <Route path="*" element={<RoleHome />} />
         </Routes>
+        </Suspense>
       </div>
     </PcAuthProvider>
   )

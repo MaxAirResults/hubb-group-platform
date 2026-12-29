@@ -60,3 +60,6 @@ export const rememberDivision = (...a) => impl.rememberDivision(...a)
 // live only
 export const loadAll = () => (impl.loadAll ? impl.loadAll() : Promise.resolve())
 export const resetStore = () => (impl.reset ? impl.reset() : undefined)
+
+export const startRealtime = (...a) => (impl.startRealtime ? impl.startRealtime(...a) : null)
+export const stopRealtime = (...a) => (impl.stopRealtime ? impl.stopRealtime(...a) : null)

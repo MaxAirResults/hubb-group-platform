@@ -7,9 +7,11 @@ import Spinner from '../../components/Spinner'
 // The surveys pages used to sit inside their own sidebar layout. Now they
 // render inside the group office frame; this keeps only the shared data they
 // read from the outlet context (jobs, quotes, people, audit, brain queue).
+// Kept between visits so the surveys section opens instantly; the fresh load replaces it a moment later.
+let lastData = null
 function Data() {
-  const [data, setData] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState(lastData)
+  const [loading, setLoading] = useState(!lastData)
   const load = useCallback(async () => {
     const [jobsRes, quotesRes, profilesRes, auditRes, surveyRes, brainRes] = await Promise.all([
       supabase.from('survey_jobs').select('*').order('created_at', { ascending: false }),
@@ -37,14 +39,15 @@ function Data() {
     }
     const profilesById = {}
     for (const p of profilesRes.data ?? []) profilesById[p.id] = p
-    setData({
+    lastData = {
       jobs: jobsRes.data ?? [],
       quotesByJob,
       profilesById,
       audit: auditRes.data ?? [],
       surveyData: surveyRes.data ?? [],
       brainQueue: brainRes.data ?? [],
-    })
+    }
+    setData(lastData)
     setLoading(false)
   }, [])
   useEffect(() => { load() }, [load])

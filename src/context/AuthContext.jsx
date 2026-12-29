@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
-import { useStore, loadAll, resetStore } from '../data/store'
+import { useStore, loadAll, resetStore, startRealtime, stopRealtime } from '../data/store'
 import { AuthCtx as Ctx } from './contexts'
 
 // Live: Supabase auth (ported from hubb-survey-platform). Demo: the seed
@@ -22,17 +22,17 @@ export function AuthProvider({ children }) {
     let active = true
     const settle = async (session) => {
       if (!active) return
-      if (session?.user) { setUserId(session.user.id); await loadAll() } else { setUserId(null); resetStore() }
+      if (session?.user) { setUserId(session.user.id); await loadAll(); startRealtime() } else { setUserId(null); stopRealtime(); resetStore() }
       setLoading(false)
     }
     supabase.auth.getSession().then(({ data }) => settle(data.session))
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => settle(session))
     // Other people's changes (an engineer submitting while the office looks):
-    // reload when the window comes back into focus, and every 30 seconds.
-    const refresh = () => { if (document.visibilityState === 'visible') loadAll() }
-    const timer = setInterval(refresh, 30000)
+    // Changes arrive over a realtime channel (see dbStore). Coming back to the tab after a while also refreshes.
+    let lastFocus = Date.now()
+    const refresh = () => { if (document.visibilityState === 'visible' && Date.now() - lastFocus > 60000) { lastFocus = Date.now(); loadAll() } }
     window.addEventListener('focus', refresh)
-    return () => { active = false; subscription.unsubscribe(); clearInterval(timer); window.removeEventListener('focus', refresh) }
+    return () => { active = false; subscription.unsubscribe(); window.removeEventListener('focus', refresh) }
   }, [])
 
   const profile = people.find((p) => p.id === userId) || null

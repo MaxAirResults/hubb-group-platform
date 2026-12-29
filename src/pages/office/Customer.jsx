@@ -33,8 +33,14 @@ export default function Customer() {
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     (async () => {
-      const { data: sj } = await supabase.from('survey_jobs').select('*')
-      setAllSurveys(sj || [])
+      // Pull only this customer's surveys: first by the key, then by every phone/email those records carry.
+      const [kind, val] = wanted.split(':')
+      const filt = kind === 'p' ? `customer_phone.ilike.%${val.slice(-9)}%` : kind === 'e' ? `customer_email.ilike.${val}` : `customer_name.ilike.${val}`
+      const first = (await supabase.from('survey_jobs').select('*').or(filt)).data || []
+      const emails = [...new Set(first.map((j) => j.customer_email).filter(Boolean))], phones = [...new Set(first.map((j) => (j.customer_phone || '').replace(/\D/g, '').slice(-9)).filter(Boolean))]
+      const more = emails.length || phones.length ? (await supabase.from('survey_jobs').select('*').or([...emails.map((e) => `customer_email.ilike.${e}`), ...phones.map((ph) => `customer_phone.ilike.%${ph}%`)].join(','))).data || [] : []
+      const sj = [...new Map([...first, ...more].map((j) => [j.id, j])).values()]
+      setAllSurveys(sj)
       const g = findGroup(groupCustomers([...jobsIn(s, null), ...(sj || [])]), wanted)
       const mine = (sj || []).filter((j) => g?.records.some((r) => r.id === j.id)).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
       setSurveys(mine)

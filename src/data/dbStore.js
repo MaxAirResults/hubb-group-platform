@@ -46,14 +46,36 @@ function mapDivision(d) {
 }
 const num = (v) => (v == null ? null : Number(v))
 
+// Signed URLs are good for an hour; keep them for 50 minutes so a reload does not re-sign every photo.
+const urlCache = new Map()
 async function signedUrls(paths) {
-  const list = paths.filter(Boolean)
-  if (!list.length) return {}
-  const { data } = await supabase.storage.from(BUCKET).createSignedUrls(list, 60 * 60)
-  return Object.fromEntries((data || []).map((r) => [r.path, r.signedUrl]))
+  const want = [...new Set(paths.filter(Boolean))]
+  const fresh = want.filter((p) => !urlCache.has(p) || urlCache.get(p).at < Date.now() - 50 * 60 * 1000)
+  if (fresh.length) {
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrls(fresh, 3600)
+    for (const d of data || []) if (d.signedUrl && d.path) urlCache.set(d.path, { url: d.signedUrl, at: Date.now() })
+  }
+  return Object.fromEntries(want.map((p) => [p, urlCache.get(p)?.url]).filter(([, u]) => u))
 }
 
+// One load at a time; anything that asks while a load is running gets one more load afterwards.
+let loading = null, dirty = false, rtChannel = null
 export async function loadAll() {
+  if (loading) { dirty = true; return loading }
+  loading = (async () => { try { await loadAllNow() } finally { loading = null; if (dirty) { dirty = false; await loadAll() } } })()
+  return loading
+}
+// Realtime: when any row in these tables changes (another user, a webhook, a cron), reload once, 1.5 s later.
+export function startRealtime() {
+  if (rtChannel || !supabase) return
+  let t = null
+  const bump = () => { clearTimeout(t); t = setTimeout(() => loadAll(), 1500) }
+  rtChannel = supabase.channel('ops')
+  for (const table of ['jobs', 'visits', 'invoices', 'pay_items', 'time_entries', 'activity', 'messages', 'notes', 'report_photos', 'materials', 'timesheets', 'leak_reports', 'division_members']) rtChannel.on('postgres_changes', { event: '*', schema: 'public', table }, bump)
+  rtChannel.subscribe()
+}
+export function stopRealtime() { if (rtChannel) { supabase.removeChannel(rtChannel); rtChannel = null } }
+async function loadAllNow() {
   const [divisions, people, members, jobs, reports, invoices, rates, integrations, activity, time_entries, materials, pay_items, messages, photos, notes, visits, timesheets] =
     await Promise.all([
       sel('divisions'), sel('profiles', 'id, full_name, email, phone, active, created_at, is_group_owner, last_division_id, qualifications'), sel('division_members'), sel('jobs'), sel('leak_reports'), sel('invoices'), sel('rate_cards'),
