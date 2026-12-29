@@ -59,23 +59,42 @@ export function SurveyPhotos({ jobId, room, label, hint, accept = 'image/*', cap
 }
 
 // A finger sketch of the room or wall, saved as a photo under "Sketch".
+// Same drawing approach as the signature pad (pointer events, preventDefault,
+// backing store sized from the laid-out element), plus a resize observer so a
+// canvas that mounts before layout still gets a real size.
 export function SketchPad({ jobId, onSaved }) {
   const ref = useRef(null)
   const drawing = useRef(false)
+  const last = useRef({ x: 0, y: 0 })
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    const c = ref.current; const dpr = window.devicePixelRatio || 1
-    const w = c.clientWidth, h = c.clientHeight
-    c.width = w * dpr; c.height = h * dpr
-    const ctx = c.getContext('2d'); ctx.scale(dpr, dpr); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h)
-    ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'
+    const c = ref.current
+    const size = () => {
+      const w = c.offsetWidth, h = c.offsetHeight
+      if (!w || !h || (c.width === w && c.height === h)) return
+      const keep = c.width && c.height ? c.toDataURL() : null
+      c.width = w; c.height = h
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h)
+      ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'
+      if (keep) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, w, h); img.src = keep }
+    }
+    size()
+    const ro = new ResizeObserver(size); ro.observe(c)
+    return () => ro.disconnect()
   }, [])
-  const pos = (e) => { const r = ref.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
-  const down = (e) => { drawing.current = true; const ctx = ref.current.getContext('2d'); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ref.current.setPointerCapture(e.pointerId) }
-  const move = (e) => { if (!drawing.current) return; const ctx = ref.current.getContext('2d'); const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); setDirty(true) }
+  const pos = (e) => { const r = ref.current.getBoundingClientRect(); return { x: (e.clientX - r.left) * (ref.current.width / r.width), y: (e.clientY - r.top) * (ref.current.height / r.height) } }
+  const down = (e) => { e.preventDefault(); drawing.current = true; last.current = pos(e); try { ref.current.setPointerCapture(e.pointerId) } catch { /* older browsers */ } }
+  const move = (e) => {
+    if (!drawing.current) return
+    e.preventDefault()
+    const ctx = ref.current.getContext('2d'); const p = pos(e)
+    ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'
+    ctx.beginPath(); ctx.moveTo(last.current.x, last.current.y); ctx.lineTo(p.x, p.y); ctx.stroke()
+    last.current = p; setDirty(true)
+  }
   const up = () => { drawing.current = false }
-  const clear = () => { const c = ref.current; const ctx = c.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.restore(); setDirty(false) }
+  const clear = () => { const c = ref.current; const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); setDirty(false) }
   const save = async () => {
     setBusy(true)
     const blob = await new Promise((res) => ref.current.toBlob(res, 'image/png'))
@@ -86,10 +105,11 @@ export function SketchPad({ jobId, onSaved }) {
   }
   return (
     <div>
-      <canvas ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="h-64 w-full touch-none rounded-xl bg-white" />
+      <canvas ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={up}
+        style={{ touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none' }} className="h-64 w-full rounded-xl border border-white/20 bg-white" />
       <div className="mt-2 flex gap-2">
-        <button onClick={clear} className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white/70">Clear</button>
-        <button onClick={save} disabled={!dirty || busy} className="rounded-lg bg-brand-yellow px-4 py-2 text-xs font-bold text-brand-black disabled:opacity-40">{busy ? 'Saving…' : 'Save sketch'}</button>
+        <button type="button" onClick={clear} className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white/70">Clear</button>
+        <button type="button" onClick={save} disabled={!dirty || busy} className="rounded-lg bg-brand-yellow px-4 py-2 text-xs font-bold text-brand-black disabled:opacity-40">{busy ? 'Saving…' : 'Save sketch'}</button>
       </div>
     </div>
   )

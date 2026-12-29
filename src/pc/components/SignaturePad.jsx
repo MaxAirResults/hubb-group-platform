@@ -10,20 +10,19 @@ export default function SignaturePad({ value, onChange }) {
 
   useEffect(() => {
     const canvas = canvasRef.current
-    // Size the backing store to the displayed size.
-    canvas.width = canvas.offsetWidth
-    canvas.height = canvas.offsetHeight
-    const ctx = canvas.getContext('2d')
-    ctx.lineWidth = 2.5
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = '#000000'
-
-    // Restore existing signature (drawn on white so it reads on the pad).
-    if (value) {
-      const img = new Image()
-      img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      img.src = value
+    // Size the backing store to the displayed size, now and if the layout changes.
+    const size = () => {
+      const w = canvas.offsetWidth, h = canvas.offsetHeight
+      if (!w || !h || (canvas.width === w && canvas.height === h)) return
+      const keep = canvas.width && canvas.height && dirty.current ? canvas.toDataURL() : value
+      canvas.width = w; canvas.height = h
+      const ctx = canvas.getContext('2d')
+      ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.strokeStyle = '#000000'
+      if (keep) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, w, h); img.src = keep }
     }
+    size()
+    const ro = new ResizeObserver(size); ro.observe(canvas)
+    return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -39,11 +38,13 @@ export default function SignaturePad({ value, onChange }) {
     e.preventDefault()
     drawing.current = true
     last.current = coords(e)
+    try { canvasRef.current.setPointerCapture(e.pointerId) } catch { /* older browsers */ }
   }
   function move(e) {
     if (!drawing.current) return
     e.preventDefault()
     const ctx = canvasRef.current.getContext('2d')
+    ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.strokeStyle = '#000000'
     const p = coords(e)
     ctx.beginPath()
     ctx.moveTo(last.current.x, last.current.y)
@@ -73,7 +74,9 @@ export default function SignaturePad({ value, onChange }) {
         onPointerMove={move}
         onPointerUp={end}
         onPointerLeave={end}
-        className="h-44 w-full touch-none rounded-xl border border-white/20 bg-white"
+        onPointerCancel={end}
+        style={{ touchAction: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
+        className="h-44 w-full rounded-xl border border-white/20 bg-white"
       />
       <button
         type="button"
