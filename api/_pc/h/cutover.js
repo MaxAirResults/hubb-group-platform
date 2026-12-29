@@ -56,6 +56,14 @@ export default async function handler(req, res) {
       }
       return res.status(200).json({ checked: sessions.length, results })
     }
+    if (action === 'assist-test') {
+      // Ask the app-wide assistant one question as a system user, to prove the key and the tools work.
+      const { askAssistant } = await import('../../_lib/assistantGroup.js')
+      const sb = admin()
+      const { data: pc } = await sb.from('divisions').select('id').eq('slug', 'property_care').single()
+      const out = await askAssistant({ text: String(req.query.q || "What's on today?"), userId: 'cutover-test', who: 'the system check', divisionIds: null, divisionName: null, pcDivisionId: pc?.id || null, reset: true })
+      return res.status(200).json(out)
+    }
     return res.status(400).json({ error: 'Unknown action' })
   } catch (e) { return res.status(500).json({ error: e.message }) }
 }
