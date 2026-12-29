@@ -1,6 +1,6 @@
 import Stripe from 'stripe'
 import { admin } from './supabaseAdmin.js'
-import { isConfigured as xeroConfigured, createSalesInvoice } from './xero.js'
+import { isConfigured as xeroConfigured, createSalesInvoice, markInvoicePaid, canMarkPaid } from './xero.js'
 
 // Raise a works invoice (deposit or balance) in Xero + a Stripe payment link, and
 // remember them on the job. Shared by the /api/xero-invoice endpoint and the
@@ -17,20 +17,37 @@ export async function raiseWorksInvoice({ jobId, kind }) {
   if (kind === 'deposit' && job.xero_deposit_invoice_id) throw new Error(`Deposit invoice already raised (${job.xero_deposit_invoice_number || 'exists'})`)
   if (kind === 'balance' && job.xero_balance_invoice_id) throw new Error(`Balance invoice already raised (${job.xero_balance_invoice_number || 'exists'})`)
 
-  const { data: quotes } = await sb.from('quotes').select('quote_number, subtotal, total_inc_vat, customer_response').eq('job_id', jobId)
+  const { data: quotes } = await sb.from('quotes').select('id, quote_number, subtotal, total_inc_vat, customer_response, deposit_pct').eq('job_id', jobId)
   const rank = (q) => (q.customer_response === 'accepted' ? 2 : 1)
   const quote = (quotes || []).sort((a, b) => rank(b) - rank(a) || (Number(b.total_inc_vat) || 0) - (Number(a.total_inc_vat) || 0))[0]
-  const base = Number(quote?.subtotal)
-  if (!quote || !base) throw new Error('No accepted quote with a value to invoice')
+  if (!quote || !Number(quote.subtotal)) throw new Error('No accepted quote with a value to invoice')
+  // The order form (if one was completed) carries a discount and any deposit taken on the doorstep.
+  const { data: order } = await sb.from('quote_orders').select('*').eq('quote_id', quote.id).maybeSingle()
+  const discount = Number(order?.discount) || 0
+  const base = Math.round((Number(quote.subtotal) - discount) * 100) / 100
+  if (base <= 0) throw new Error('Nothing left to invoice after the discount')
 
-  const pct = job.deposit_pct != null ? Number(job.deposit_pct) : 0.20
-  const depositExVat = Math.round(base * pct * 100) / 100
+  const pctRaw = job.deposit_pct != null ? Number(job.deposit_pct) : quote.deposit_pct != null ? Number(quote.deposit_pct) : 20
+  const pct = pctRaw > 1 ? pctRaw / 100 : pctRaw
+  const depositPaidOnSite = Number(order?.deposit_paid) || 0           // inc VAT, taken by card machine / cash / cheque / transfer
+  const depositExVat = depositPaidOnSite ? Math.round((depositPaidOnSite / 1.2) * 100) / 100 : Math.round(base * pct * 100) / 100
   const amountExVat = kind === 'deposit' ? depositExVat : Math.round((base - depositExVat) * 100) / 100
+  if (amountExVat <= 0) throw new Error(`Nothing to invoice for the ${kind}`)
   const addr = job.property_address || 'the property'
   const qref = quote.quote_number ? ` (quote ${quote.quote_number})` : ''
-  const lineDescription = kind === 'deposit' ? `Deposit (${Math.round(pct * 100)}%) for works at ${addr}${qref}` : `Balance for works at ${addr}${qref}`
+  const disc = discount ? ` less £${discount.toFixed(2)} discount${order?.discount_reason ? ` (${order.discount_reason})` : ''}` : ''
+  const lineDescription = kind === 'deposit' ? `Deposit (${depositPaidOnSite ? 'paid on site' : `${Math.round(pct * 100)}%`}) for works at ${addr}${qref}` : `Balance for works at ${addr}${qref}${disc}`
 
   const inv = await createSalesInvoice({ customerName: job.customer_name, customerEmail: job.customer_email, customerPhone: job.customer_phone, customerAddress: job.property_address, customerPostcode: job.property_postcode, reference: job.job_number || '', lineDescription, amountExVat, dueInDays: kind === 'deposit' ? 7 : 14 })
+
+  // A deposit already taken on the doorstep: invoice it and mark it paid in Xero, no payment link.
+  if (kind === 'deposit' && depositPaidOnSite) {
+    let paidNote = ''
+    if (canMarkPaid()) { try { await markInvoicePaid({ invoiceId: inv.invoiceId, amount: inv.total, reference: `${order.deposit_method || 'on site'} ${order.order_number || ''}`.trim() }); paidNote = ', marked paid' } catch (e) { paidNote = `, could not mark paid in Xero: ${String(e.message).slice(0, 120)}` } }
+    await sb.from('survey_jobs').update({ xero_deposit_invoice_id: inv.invoiceId, xero_deposit_invoice_number: inv.invoiceNumber, deposit_paid_at: job.deposit_paid_at || order.signed_at || new Date().toISOString() }).eq('id', jobId)
+    await sb.from('audit_log').insert({ job_id: jobId, user_id: null, action: 'xero_deposit_invoice_raised', detail: `Deposit invoice ${inv.invoiceNumber} raised for £${inv.total.toFixed(2)} taken on site by ${order.deposit_method || 'unknown method'}${paidNote}` })
+    return { invoiceNumber: inv.invoiceNumber, total: inv.total, link: null, paidOnSite: true }
+  }
 
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
   const price = await stripe.prices.create({ currency: 'gbp', unit_amount: Math.round(inv.total * 100), product_data: { name: lineDescription } })
@@ -40,7 +57,7 @@ export async function raiseWorksInvoice({ jobId, kind }) {
     ? { xero_deposit_invoice_id: inv.invoiceId, xero_deposit_invoice_number: inv.invoiceNumber, deposit_stripe_link: pl.url, deposit_plink_id: pl.id }
     : { xero_balance_invoice_id: inv.invoiceId, xero_balance_invoice_number: inv.invoiceNumber, balance_stripe_link: pl.url, balance_plink_id: pl.id }
   await sb.from('survey_jobs').update(patch).eq('id', jobId)
-  await sb.from('audit_log').insert({ job_id: jobId, user_id: null, action: `xero_${kind}_invoice_raised`, detail: `${kind} invoice ${inv.invoiceNumber} raised — £${inv.total.toFixed(2)} inc VAT` })
+  await sb.from('audit_log').insert({ job_id: jobId, user_id: null, action: `xero_${kind}_invoice_raised`, detail: `${kind} invoice ${inv.invoiceNumber} raised — £${inv.total.toFixed(2)} inc VAT${disc}` })
 
   return { invoiceNumber: inv.invoiceNumber, total: inv.total, link: pl.url }
 }

@@ -3,8 +3,8 @@
 // survey-fee credit, recompute totals, and regenerate the customer PDF — exactly
 // as the quote builder does, but server-side so the WhatsApp agent can do it.
 import { admin } from './supabaseAdmin.js'
-import { computeTotals, lineTotal } from '../../src/lib/money.js'
-import { generateQuotePdf } from '../../src/lib/pdf/quotePdf.js'
+import { computeTotals, lineTotal } from '../../../src/pc/lib/money.js'
+import { generateQuotePdf } from '../../../src/pc/lib/pdf/quotePdf.js'
 
 const BUCKET = 'survey-files'
 

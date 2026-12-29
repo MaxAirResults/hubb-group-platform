@@ -8,6 +8,8 @@ import { pipelineStage } from '../../lib/pipeline'
 const SURVEY_DONE = new Set(['surveyed', 'survey_paid', 'report_sent', 'quote_requested', 'quote_sent', 'accepted', 'works_booked', 'works_in_progress', 'works_complete', 'paid'])
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
+const feeOf = (j) => `£${((j.survey_fee_ex_vat != null ? Number(j.survey_fee_ex_vat) : 399) * 1.2).toFixed(2)}${j.survey_fee_note ? ` (${j.survey_fee_note})` : ''}`
+
 export default function SurveyFees() {
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -18,7 +20,8 @@ export default function SurveyFees() {
     setLoading(true)
     const { data } = await supabase
       .from('survey_jobs')
-      .select('id, job_number, customer_name, property_postcode, survey_date, survey_fee_paid_at, report_payment_requested_at, pipeline_stage, status')
+      .select('id, job_number, customer_name, property_postcode, survey_date, survey_fee_paid_at, report_payment_requested_at, pipeline_stage, status, survey_type, survey_fee_ex_vat, survey_fee_note')
+      .neq('survey_type', 'free')
       .order('survey_date', { ascending: false, nullsFirst: false })
     setJobs(data || [])
     setLoading(false)
@@ -52,7 +55,7 @@ export default function SurveyFees() {
     <div className="p-6 lg:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold tracking-tight text-brand-white">Survey Fees</h1>
-        <p className="text-sm text-white/50">Who has paid their £478.80 survey fee and who still owes it.</p>
+        <p className="text-sm text-white/50">Who has paid their survey fee and who still owes it. Standard fee £478.80 inc VAT; a different amount shows against the job.</p>
       </div>
 
       {loading ? (

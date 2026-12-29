@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate, useOutletContext } from 'react-router-dom'
 import JSZip from 'jszip'
 import { supabase } from '../../lib/supabase'
+import { buildEmail } from '../../lib/emailTemplates'
 import { generateReportPdf } from '../../lib/pdf/reportPdf'
 import { generateScopePdf } from '../../lib/pdf/scopePdf'
 import { loadReportPhotos } from '../../lib/pdf/loadReportPhotos'
@@ -262,9 +263,10 @@ export default function AdminJobDetail() {
         const { error } = await supabase.from('quotes').update(quotePatch).eq('id', d.quote.id)
         if (error) throw error
       }
+      const stageNudge = jobStatus === 'quote_sent' && ['booked', 'surveyed', 'survey_paid', 'report_sent', 'quote_requested', null, undefined].includes(d.job?.pipeline_stage) ? { pipeline_stage: 'quote_sent' } : {}
       const { error: jErr } = await supabase
         .from('survey_jobs')
-        .update({ status: jobStatus, updated_at: now })
+        .update({ status: jobStatus, updated_at: now, ...stageNudge })
         .eq('id', id)
       if (jErr) throw jErr
       await supabase.from('audit_log').insert({ job_id: id, user_id: user.id, action, detail })
@@ -297,13 +299,32 @@ export default function AdminJobDetail() {
     )
   }
 
-  const sendToCustomer = () =>
-    runAction(
-      'quote_sent',
-      { sent_to_customer_at: new Date().toISOString(), sent_by: user.id },
-      'quote_sent',
-      `Quote ${d.quote?.quote_number} sent to ${d.job.customer_email}`
-    )
+  // Really email the quote. New-style quotes go through the quote action (PDF must exist);
+  // office-built quotes go through the branded email with the quote PDF attached.
+  async function sendToCustomer() {
+    const q = d.quote
+    if (!q) return setError('No quote to send.')
+    if (!d.job.customer_email) return setError('The customer has no email address on this job.')
+    setBusy(true); setError('')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const H = { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }
+      if (q.engine === 'v2') {
+        const r = await fetch('/api/pc/send-quote', { method: 'POST', headers: H, body: JSON.stringify({ quoteId: q.id, action: 'send' }) })
+        const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Could not send.')
+      } else {
+        const t = buildEmail('quote', { job: d.job, quote: q })
+        const r = await fetch('/api/pc/send-email', { method: 'POST', headers: H, body: JSON.stringify({ to: d.job.customer_email, subject: t.subject, body: t.body, jobId: id, attach: ['quote'] }) })
+        const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Could not send.')
+        if (!j.attached) throw new Error('The quote PDF was not found on this job, so nothing was sent. Open the quote and save it first.')
+        await supabase.from('quotes').update({ sent_to_customer_at: new Date().toISOString(), sent_by: user.id }).eq('id', q.id)
+        await supabase.from('survey_jobs').update({ status: 'quote_sent', pipeline_stage: 'quote_sent', updated_at: new Date().toISOString() }).eq('id', id)
+        await supabase.from('audit_log').insert({ job_id: id, user_id: user.id, action: 'quote_sent', detail: `Quote ${q.quote_number} emailed to ${d.job.customer_email}` })
+      }
+      setConfirmSend(false)
+      await load(); reloadAggregate?.()
+    } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
 
   // Mark which quote the customer accepted (or declined). On a multi-quote job
   // this is how you record the option they went with — it drives the shown
@@ -321,8 +342,9 @@ export default function AdminJobDetail() {
       // Same database now: the server action puts an accepted quote on the works board (and moves the GHL card).
       try {
         const { data: { session } } = await supabase.auth.getSession()
-        await fetch('/api/pc/send-quote', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ quoteId, action: 'respond', response }) })
-      } catch { /* the board catches up on the next reload */ }
+        const r = await fetch('/api/pc/send-quote', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ quoteId, action: 'respond', response }) })
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Could not record the response') }
+      } catch (e) { throw e }
       // Accepting nudges the pipeline to "Accepted" if it's still pre-accept
       // (via the server so the GHL sales board moves too).
       if (response === 'accepted' && !['works_booked', 'works_in_progress', 'works_complete', 'paid', 'lost'].includes(job.pipeline_stage)) {
@@ -1237,7 +1259,7 @@ export default function AdminJobDetail() {
             <span className="font-semibold text-brand-white">{job.customer_email}</span>?
           </p>
           <p className="mt-2 text-xs text-white/40">
-            (Email delivery via Resend is wired up in Step 16 — for now this records the send and updates the status.)
+            The quote PDF goes from propertycare@hubbgroupltd.co.uk and the job moves to Quote sent.
           </p>
           <div className="mt-5 flex gap-3">
             <button onClick={() => setConfirmSend(false)} disabled={busy} className="flex-1 rounded-xl border border-white/20 py-3 text-sm font-semibold text-brand-white disabled:opacity-50">Cancel</button>

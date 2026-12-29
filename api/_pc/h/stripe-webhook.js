@@ -62,6 +62,11 @@ export default async function handler(req, res) {
           await alertMax(`Xero ${kind} not marked paid — ${wj.customer_name || 'job'}`, `The ${kind} for ${wj.property_address || 'a job'} was paid via Stripe but the Xero invoice (${invNo || invId}) could not be marked paid: ${String(xe.message).slice(0, 200)}. Mark it paid manually in Xero.`, wj.id)
         }
       }
+      // Balance in: the works job is paid. The trigger mirrors the stage and stamps payment_received_at.
+      if (kind === 'balance') {
+        await sb.from('jobs').update({ status: 'paid' }).eq('pc_job_id', wj.id).not('status', 'in', '("lost")')
+        await sb.from('audit_log').insert({ job_id: wj.id, user_id: null, action: 'works_paid', detail: `Balance received via Stripe (£${amount.toFixed(2)}); works marked paid` })
+      }
       return res.status(200).json({ ok: true, kind })
     }
 
@@ -170,7 +175,7 @@ Kind regards,`
     // report release). No-op if Xero is off or no invoice was raised.
     if (xeroConfigured() && canMarkPaid() && job.xero_survey_invoice_id) {
       try {
-        await markInvoicePaid({ invoiceId: job.xero_survey_invoice_id, amount: 478.80, reference: `Stripe ${sessionId}` })
+        await markInvoicePaid({ invoiceId: job.xero_survey_invoice_id, amount: Number(session.amount_total) / 100, reference: `Stripe ${sessionId}` })
         await sb.from('audit_log').insert({
           job_id: job.id, user_id: null, action: 'xero_invoice_paid',
           detail: `Xero invoice ${job.xero_survey_invoice_number || job.xero_survey_invoice_id} marked paid`,

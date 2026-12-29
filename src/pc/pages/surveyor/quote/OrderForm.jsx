@@ -44,7 +44,7 @@ export default function OrderForm() {
       ])
       setJob(j); setQuote(q); setLines(ls || [])
       const t = totalsPence(ls || [], q?.deposit_pct ?? 20)
-      setO(ex || { quote_id: quoteId, job_id: id, order_number: '', customer_type: j?.customer_type || null, works_address: '', est_start: '', est_days: '', guarantee: [], deposit_method: null, deposit_paid: (t.deposit / 100).toFixed(2), discount: 0, discount_reason: '', start_early: false, notes: '', customer_signature: '', customer_print_name: j?.customer_name || '', surveyor_signature: '', surveyor_print_name: profile?.full_name || '' })
+      setO(ex || { quote_id: quoteId, job_id: id, order_number: '', customer_type: j?.customer_type || null, works_address: '', est_start: '', est_days: '', guarantee: [], deposit_method: null, deposit_paid: '', discount: 0, discount_reason: '', start_early: false, notes: '', customer_signature: '', customer_print_name: j?.customer_name || '', surveyor_signature: '', surveyor_print_name: profile?.full_name || '' })
       setLoading(false)
     })()
   }, [id, quoteId, profile?.full_name])
@@ -80,6 +80,9 @@ export default function OrderForm() {
   async function complete() {
     setBusy('complete')
     try {
+      if (Number(o.deposit_paid) > 0 && !o.deposit_method) throw new Error('Say how the deposit was paid (card, bank transfer, cheque or cash)')
+      const { count } = await supabase.from('survey_photos').select('id', { count: 'exact', head: true }).eq('job_id', id).eq('room_name', 'Paperwork')
+      if (!(count > 0) && !o.customer_signature) throw new Error('Photograph the signed paper order form, or capture the customer\'s signature here, before completing')
       const saved = await save({ signed_at: o.signed_at || new Date().toISOString() })
       if (o.customer_type && o.customer_type !== job.customer_type) await supabase.from('survey_jobs').update({ customer_type: o.customer_type }).eq('id', id)
       // the PDF, with the terms page
@@ -93,9 +96,10 @@ export default function OrderForm() {
       const H = { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }
       const r = await fetch('/api/pc/send-quote', { method: 'POST', headers: H, body: JSON.stringify({ quoteId, action: 'respond', response: 'accepted' }) })
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Could not mark accepted')
-      if (job.customer_email) { const e = await fetch('/api/pc/send-quote', { method: 'POST', headers: H, body: JSON.stringify({ action: 'email-doc', jobId: id, doc: 'order' }) }); if (!e.ok) say('Order saved; the email did not send') }
-      await supabase.from('audit_log').insert({ job_id: id, user_id: user?.id, action: 'order_completed', detail: `Order ${saved.order_number} completed for ${quote.quote_number} (${gbpP(totals.total)} inc VAT, deposit ${gbp(saved.deposit_paid)})` })
-      say('Order complete. The job is on the works board.')
+      let emailNote = job.customer_email ? '' : ' No email on the job, so no copy was sent.'
+      if (job.customer_email) { const e = await fetch('/api/pc/send-quote', { method: 'POST', headers: H, body: JSON.stringify({ action: 'email-doc', jobId: id, doc: 'order' }) }); if (!e.ok) emailNote = ' The email copy did not send; send it from the office.' }
+      await supabase.from('audit_log').insert({ job_id: id, user_id: user?.id, action: 'order_completed', detail: `Order ${saved.order_number} completed for ${quote.quote_number} (${gbpP(totals.total)} inc VAT, deposit ${saved.deposit_paid ? gbp(saved.deposit_paid) + ' by ' + (saved.deposit_method || '?') : 'none taken'})` })
+      say(`Order complete. The job is on the works board.${emailNote}`)
       setTimeout(() => navigate(isStaff ? `/office/surveys/job/${id}` : `/pc/surveyor/job/${id}`), 1200)
     } catch (e) { say(e.message) } finally { setBusy('') }
   }
@@ -136,7 +140,7 @@ export default function OrderForm() {
           </div>
           <Chips label="Guarantee" options={GUAR} multi value={o.guarantee || []} onToggle={(v) => togg('guarantee', v)} />
           <Chips label="Deposit paid by" options={DEP} value={o.deposit_method} onChange={(v) => setO({ ...o, deposit_method: v })} />
-          <label className="block text-xs text-white/50">Deposit paid today (£)<input type="number" inputMode="decimal" value={o.deposit_paid ?? ''} onChange={set('deposit_paid')} className={`${inp} mt-1`} /></label>
+          <label className="block text-xs text-white/50">Deposit taken today (£ inc VAT). Leave blank if the office will send a payment link.<input type="number" inputMode="decimal" value={o.deposit_paid ?? ''} onChange={set('deposit_paid')} className={`${inp} mt-1`} /></label>
           <label className="block text-xs text-white/50">Notes<textarea rows={2} value={o.notes || ''} onChange={set('notes')} className={`${inp} mt-1`} /></label>
         </Card>
         <Card title="Right to cancel">

@@ -1,5 +1,5 @@
 import { admin } from './supabaseAdmin.js'
-import { computeActions, ACTION_KINDS } from '../../src/lib/actionQueue.js'
+import { computeActions, ACTION_KINDS } from '../../../src/pc/lib/actionQueue.js'
 import { draftCustomerMessage, draftReplyIfNeeded } from './aiDraft.js'
 import { pushStaff } from './push.js'
 import { fetchCustomerEmails } from './gmail.js'

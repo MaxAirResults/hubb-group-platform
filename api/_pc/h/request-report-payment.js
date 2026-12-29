@@ -1,4 +1,4 @@
-import { requireUser } from '../lib/supabaseAdmin.js'
+import { requireStaff } from '../lib/supabaseAdmin.js'
 import { requestSurveyPayment } from '../lib/surveyPayment.js'
 import { admin } from '../lib/supabaseAdmin.js'
 
@@ -11,7 +11,7 @@ export const maxDuration = 30
 // the WhatsApp agent can trigger the exact same flow.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
-  try { await requireUser(req.headers.authorization) }
+  try { await requireStaff(req.headers.authorization) }
   catch (e) { return res.status(e.status || 401).json({ error: e.message }) }
 
   const { jobId, fee_ex_vat, fee_note } = req.body || {}

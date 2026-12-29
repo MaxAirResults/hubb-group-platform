@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { admin } from './supabaseAdmin.js'
-import { PIPELINE } from '../../src/lib/pipeline.js'
+import { PIPELINE } from '../../../src/pc/lib/pipeline.js'
 import { fetchCustomerEmails } from './gmail.js'
 import { syncJobOpportunity } from './opportunity.js'
 

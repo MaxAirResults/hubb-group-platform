@@ -1,6 +1,6 @@
 import { admin, requireStaff } from '../lib/supabaseAdmin.js'
-import { evaluateGates, buildGuaranteeDraft } from '../src/lib/guarantee.js'
-import { generateGuaranteePdf } from '../src/lib/pdf/guaranteePdf.js'
+import { evaluateGates, buildGuaranteeDraft } from '../../../src/pc/lib/guarantee.js'
+import { generateGuaranteePdf } from '../../../src/pc/lib/pdf/guaranteePdf.js'
 
 // Issue a guarantee for a job. Office/manager only. Re-checks every gate
 // server-side (never trusts the client), snapshots the current data, reserves

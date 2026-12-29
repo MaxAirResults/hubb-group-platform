@@ -102,7 +102,7 @@ export default function SurveyForm() {
       return
     }
     patch({ completed_at: new Date().toISOString() })
-    patchJob({ status: 'survey_complete' })
+    patchJob({ status: 'survey_complete', ...(!job?.pipeline_stage || job.pipeline_stage === 'booked' ? { pipeline_stage: 'surveyed' } : {}) })
     await flushNow()
     await supabase.from('audit_log').insert({
       job_id: id,

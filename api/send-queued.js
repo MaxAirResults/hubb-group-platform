@@ -78,13 +78,14 @@ export default async function handler(req, res) {
 // has paid (card through the Pay now link, or recorded in GHL) and settle
 // ours to match - pay released, report sent. A few open invoices a minute.
 async function syncGhlInvoices(sb) {
-  const { data: open } = await sb.from('invoices').select('*').eq('status', 'raised').not('ghl_invoice_id', 'is', null).order('raised_at', { ascending: false }).limit(15)
+  const { data: open } = await sb.from('invoices').select('*').eq('status', 'raised').not('ghl_invoice_id', 'is', null).order('ghl_checked_at', { ascending: true, nullsFirst: true }).limit(15)
   const settled = []
   const clients = {}
   for (const inv of open || []) {
     try {
       clients[inv.division_id] ||= await ghlFor(inv.division_id)
       const g = await clients[inv.division_id].invoice(inv.ghl_invoice_id)
+      await sb.from('invoices').update({ ghl_checked_at: new Date().toISOString() }).eq('id', inv.id)
       const status = String(g?.status || g?.invoice?.status || '').toLowerCase()
       if (status && status !== inv.ghl_status) await sb.from('invoices').update({ ghl_status: status }).eq('id', inv.id)
       if (status === 'paid') { await settleInvoice(sb, inv, { via: 'ghl', byLabel: 'GHL' }); settled.push(inv.number) }

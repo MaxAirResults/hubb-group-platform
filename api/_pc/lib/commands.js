@@ -11,8 +11,8 @@ import { searchInbox } from './gmail.js'
 import { draftCustomerMessage, draftReplyIfNeeded } from './aiDraft.js'
 import { coreFacts, getKnowledge, formatKnowledge } from './knowledge.js'
 import { agentRules, directiveIndex, lookupDirective, formatDirectives } from './directives.js'
-import { PIPELINE_LABEL, PIPELINE } from '../../src/lib/pipeline.js'
-import { buildWorksBooking } from '../../src/lib/bookingEmail.js'
+import { PIPELINE_LABEL, PIPELINE } from '../../../src/pc/lib/pipeline.js'
+import { buildWorksBooking } from '../../../src/pc/lib/bookingEmail.js'
 
 const GHL_BASE = 'https://services.leadconnectorhq.com'
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
@@ -482,6 +482,7 @@ export async function exec(name, input) {
     await db.from('quotes').update({ customer_response: 'accepted', customer_responded_at: now }).eq('id', quote.id)
     const stage = input.works_date ? 'works_booked' : 'accepted'
     const jobPatch = { pipeline_stage: stage, status: 'accepted', updated_at: now }
+    try { const { worksFromSurvey } = await import('../../_lib/worksFromSurvey.js'); await worksFromSurvey(db, job.id, quote.id) } catch (e) { console.error('worksFromSurvey', e.message) }
     if (input.works_date) { jobPatch.works_booked_date = input.works_date; jobPatch.works_start_date = input.works_date }
     if (input.duration_days) jobPatch.works_days = Number(input.duration_days)
     await db.from('survey_jobs').update(jobPatch).eq('id', job.id)
