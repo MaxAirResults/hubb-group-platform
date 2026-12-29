@@ -15,6 +15,8 @@ import Priority from '../../components/Priority'
 import DispatchModal from '../../components/DispatchModal'
 import EditVisitModal from '../../components/EditVisitModal'
 import WorksPanel from '../../components/WorksPanel'
+import HandoverChecklist from '../../components/HandoverChecklist'
+import GuaranteeCard from '../../components/GuaranteeCard'
 import { isWorks } from '../../lib/status'
 import Notes from '../../components/Notes'
 import { PhoneIcon, FileIcon } from '../../components/icons'
@@ -215,6 +217,8 @@ function Overview({ job, who, division, visits, isAdmin, onReschedule, works }) 
       )}
       {tm && visits.length > 0 && <div className="lg:col-span-3"><Crew job={job} division={division} visits={visits} isAdmin={isAdmin} onEdit={setEditDay} /></div>}
       {works && <WorksPanel job={job} division={division} isAdmin={isAdmin} onBook={onReschedule} />}
+      {works && job.pc_job_id && <HandoverChecklist key={job.id} job={job} canEdit />}
+      {works && job.pc_job_id && <GuaranteeCard job={job} />}
       <div className="lg:col-span-3"><Notes job={job} /></div>
       {editDay && <EditVisitModal key={editDay.id} visit={editDay} divisionId={job.division_id} open onClose={() => setEditDay(null)} />}
     </div>

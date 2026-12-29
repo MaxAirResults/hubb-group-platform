@@ -5,7 +5,7 @@ import { useAuth } from '../../../context/AuthContext'
 import Spinner from '../../../components/Spinner'
 import { generateQuoteV2Pdf } from '../../../lib/pdf/quoteV2Pdf'
 import {
-  GROUPS, gbp, gbpP, toPence, lineTotalPence, totalsPence, unitShort, unitLabel,
+  GROUPS, gbp, gbpP, toPence, lineTotalPence, totalsPence, unitShort, unitLabel, unitPlural, sheetPrice, lineMaths, gbpInc,
   QUOTE_STATUS, quoteStatus, cachePriceList, cachedPriceList, cacheDraft, cachedDraft, queueOp, flushOps, pendingOps, isNetworkError,
 } from '../../../lib/pricelist'
 
@@ -13,7 +13,7 @@ const BUCKET = 'survey-files'
 const STAFF = ['admin', 'owner', 'manager']
 const ROOMS = ['Kitchen', 'Bathroom', 'Living room', 'Bedroom 1', 'Bedroom 2', 'Hallway', 'Landing', 'Utility', 'External wall', 'Whole house']
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
-const guessGroup = (category) => (['plastering', 'other'].includes(category) ? 'making_good' : 'cause')
+const guessGroup = (category) => (['plastering', 'redecorating', 'add_ons', 'other'].includes(category) ? 'making_good' : 'cause')
 
 // The on-site quote generator. Phone first: tap items, set a quantity, see the
 // total move, review, show the PDF, send. Prices come off the list and cannot
@@ -116,7 +116,7 @@ export default function QuoteV2() {
 
   // ── Derived ──────────────────────────────────────────────────────
   const depositPct = quote?.deposit_pct ?? settings.deposit_pct ?? 20
-  const totals = useMemo(() => totalsPence(lines, depositPct), [lines, depositPct])
+  const totals = useMemo(() => totalsPence(lines, depositPct, toPence(quote?.discount_ex_vat)), [lines, depositPct, quote?.discount_ex_vat])
   const status = quoteStatus(quote)
   const sent = Boolean(quote?.sent_to_customer_at)
   const locked = sent && !isStaff
@@ -124,7 +124,9 @@ export default function QuoteV2() {
   const approved = Boolean(quote?.approved_at)
   const awaiting = Boolean(quote?.submitted_for_approval_at) && !approved && !quote?.rejected_at
   const toPrice = lines.filter((l) => l.office_to_price || l.unit_price == null)
-  const canSend = !sent && lines.length > 0 && !toPrice.length && (!needsApproval || approved)
+  const discountBlocked = ['pending', 'declined'].includes(quote?.discount_status)
+  const canSend = !sent && lines.length > 0 && !toPrice.length && (!needsApproval || approved) && !discountBlocked
+  const [discountSheet, setDiscountSheet] = useState(false)
   const visibleItems = items.filter((i) => (cat === 'all' || i.category === cat) && (!search || `${i.description} ${i.specification || ''} ${i.code || ''}`.toLowerCase().includes(search.toLowerCase())))
   const catName = (slug) => cats.find((c) => c.slug === slug)?.name || slug
 
@@ -148,10 +150,16 @@ export default function QuoteV2() {
   }
   const addItem = (item) => {
     if (locked) return
-    if (item.unit_price == null) { say('No price on this item yet - add it as "Office to price"'); return }
+    if (item.unit_price == null) {
+      // "Call office" / "At cost" items go on the quote unpriced, for the office to fill in
+      const line = { id: uuid(), quote_id: quote.id, job_id: id, sort_order: lines.length, description: item.description, specification: item.sheet_note || item.specification || null, quantity: 1, unit: item.unit === 'fixed' ? 'each' : item.unit || 'each',
+        unit_price: 0, min_charge: null, vat_rate: item.vat_rate ?? 20, price_item_id: null, group_key: guessGroup(item.category), office_to_price: true, location: null, note: null }
+      setLines([...lines, line]); persist(line); setSheet(line.id); say('Added for the office to price'); return
+    }
     const line = {
       id: uuid(), quote_id: quote.id, job_id: id, sort_order: lines.length, description: item.description, specification: item.specification || null,
-      quantity: 1, unit: item.unit || 'each', unit_price: item.unit_price, min_charge: item.min_charge, vat_rate: item.vat_rate ?? 20,
+      quantity: item.covers_qty != null ? Number(item.covers_qty) : 1, unit: item.unit || 'each', unit_price: item.unit_price, min_charge: item.min_charge, vat_rate: item.vat_rate ?? 20,
+      covers_qty: item.covers_qty, extra_price: item.extra_price,
       price_item_id: item.id, group_key: guessGroup(item.category), office_to_price: false, location: null, note: null,
     }
     setLines([...lines, line]); persist(line); setSheet(line.id)
@@ -265,11 +273,12 @@ export default function QuoteV2() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-base font-bold">{it.description}</p>
                       {it.specification && <p className="truncate text-xs text-white/50">{it.specification}</p>}
-                      <p className="mt-0.5 text-xs text-white/40">{catName(it.category)}{it.min_charge ? ` · min ${gbp(it.min_charge)}` : ''}</p>
+                      <p className="mt-0.5 text-xs text-white/40">{catName(it.category)}{it.notes === 'No discount' ? ' · no discount' : ''}</p>
                     </div>
                     <div className="text-right">
-                      {priced ? <><p className="text-base font-extrabold">{gbp(it.unit_price)}</p><p className="text-[11px] text-white/50">{unitLabel(it.unit)}</p></>
-                        : <p className="rounded-md bg-status-pending/20 px-2 py-1 text-[11px] font-bold text-status-pending">No price yet</p>}
+                      {(() => { const sp = sheetPrice(it); return priced
+                        ? <><p className="text-base font-extrabold">{sp.price}</p>{sp.covers && <p className="text-[11px] text-white/50">{sp.covers}</p>}{sp.extra && <p className="text-[11px] text-brand-yellow/80">then {sp.extra}</p>}</>
+                        : <p className="rounded-md bg-status-pending/20 px-2 py-1 text-[11px] font-bold text-status-pending">{sp.price}</p> })()}
                       {n > 0 && <p className="mt-1 text-[11px] font-bold text-brand-yellow">{n} on quote</p>}
                     </div>
                   </button>
@@ -285,7 +294,7 @@ export default function QuoteV2() {
         ) : (
           <Review job={job} quote={quote} lines={lines} totals={totals} depositPct={depositPct} status={status} isStaff={isStaff} locked={locked}
             needsApproval={needsApproval} approved={approved} awaiting={awaiting} toPrice={toPrice} canSend={canSend} busy={busy} catName={catName}
-            onEditLine={(lid) => setSheet(lid)} onEditCustomer={() => setEditCustomer(true)} onPdf={buildPdf} onSubmit={submit} onSend={() => setSendSheet(true)}
+            onEditLine={(lid) => setSheet(lid)} onEditCustomer={() => setEditCustomer(true)} onPdf={buildPdf} onSubmit={submit} onSend={() => setSendSheet(true)} onDiscount={() => setDiscountSheet(true)}
             onRespond={respond} onApprove={approve} onAddMore={() => setTab('items')} onOrder={() => navigate(`/pc/surveyor/job/${id}/order/${quote.id}`)} />
         )}
       </main>
@@ -307,13 +316,14 @@ export default function QuoteV2() {
       {customSheet && <CustomSheet onAdd={addCustom} onClose={() => setCustomSheet(false)} />}
       {editCustomer && <CustomerSheet job={job} onSave={saveCustomer} onClose={() => setEditCustomer(false)} />}
       {pdf && <PdfSheet pdf={pdf} name={`${job.customer_name} - ${quote.quote_number}.pdf`} onClose={() => { URL.revokeObjectURL(pdf.url); setPdf(null) }} />}
+      {discountSheet && quote && <DiscountSheet quote={quote} totals={totals} onClose={() => setDiscountSheet(false)} onDone={async () => { setDiscountSheet(false); await load() }} say={say} />}
       {sendSheet && <SendSheet job={job} totals={totals} busy={busy === 'send'} onSend={send} onClose={() => setSendSheet(false)} />}
       {toast && <div className="fixed inset-x-4 top-28 z-40 rounded-xl bg-white px-4 py-3 text-center text-sm font-semibold text-brand-black shadow-xl">{toast}</div>}
     </div>
   )
 }
 
-function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked, needsApproval, approved, awaiting, toPrice, canSend, busy, onOrder, onEditLine, onEditCustomer, onPdf, onSubmit, onSend, onRespond, onApprove, onAddMore }) {
+function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked, needsApproval, approved, awaiting, toPrice, canSend, busy, onOrder, onEditLine, onEditCustomer, onPdf, onSubmit, onSend, onRespond, onApprove, onAddMore, onDiscount }) {
   const sent = Boolean(quote.sent_to_customer_at)
   return (
     <div className="space-y-4">
@@ -341,10 +351,10 @@ function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked
                 <button key={l.id} onClick={() => onEditLine(l.id)} className="flex w-full items-start gap-3 p-3 text-left active:bg-white/10">
                   <div className="min-w-0 flex-1">
                     <p className="font-bold">{l.description}</p>
-                    <p className="text-xs text-white/50">{Number(l.quantity)} {unitShort(l.unit)}{l.unit_price != null && !l.office_to_price ? ` × ${gbp(l.unit_price)}` : ''}{l.location ? ` · ${l.location}` : ''}</p>
+                    <p className="text-xs text-white/50">{l.office_to_price ? 'Office to price' : lineMaths(l)}{l.location ? ` · ${l.location}` : ''}</p>
                     {l.note && <p className="mt-0.5 text-xs text-white/40">{l.note}</p>}
                   </div>
-                  <p className={`text-right font-extrabold ${l.office_to_price ? 'text-status-pending' : ''}`}>{l.office_to_price ? 'Office to price' : gbpP(lineTotalPence(l))}</p>
+                  <p className={`text-right font-extrabold ${l.office_to_price ? 'text-status-pending' : ''}`}>{l.office_to_price ? 'TBC' : gbpInc(lineTotalPence(l) / 100, l.vat_rate)}</p>
                 </button>
               ))}
             </div>
@@ -354,6 +364,8 @@ function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked
 
       {lines.length > 0 && (
         <section className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm">
+          {totals.discount > 0 && <Row l="Works total ex VAT" v={gbpP(totals.gross)} />}
+          {totals.discount > 0 && <Row l={`Discount${quote.discount_reason ? ` (${quote.discount_reason})` : ''}`} v={'-' + gbpP(totals.discount)} />}
           <Row l="Subtotal ex VAT" v={gbpP(totals.subtotal)} />
           <Row l="VAT" v={gbpP(totals.vat)} />
           <Row l="Total inc VAT" v={gbpP(totals.total)} bold />
@@ -364,6 +376,9 @@ function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked
         </section>
       )}
 
+      {quote.discount_status === 'pending' && <p className="rounded-xl border border-status-pending/40 bg-status-pending/10 p-3 text-sm text-status-pending">Discount of {gbp(quote.discount_ex_vat)} ex VAT is below the lowest price. Waiting for Lewis. The quote can be shown but not sent until he answers.</p>}
+      {quote.discount_status === 'declined' && <p className="rounded-xl border border-status-declined/40 bg-status-declined/10 p-3 text-sm text-status-declined">Lewis declined the {gbp(quote.discount_ex_vat)} discount{quote.discount_note ? `: ${quote.discount_note}` : ''}. Change it before sending.</p>}
+      {quote.discount_status === 'approved' && <p className="rounded-xl border border-status-approved/40 bg-status-approved/10 p-3 text-sm text-status-approved">Lewis approved the {gbp(quote.discount_ex_vat)} discount{quote.discount_note ? `: ${quote.discount_note}` : ''}.</p>}
       {toPrice.length > 0 && <p className="rounded-xl border border-status-pending/40 bg-status-pending/10 p-3 text-sm text-status-pending">{toPrice.length} line{toPrice.length === 1 ? '' : 's'} marked "Office to price". The quote can be shown but not sent until the office prices {toPrice.length === 1 ? 'it' : 'them'}.</p>}
       {!sent && needsApproval && !approved && (
         <p className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white/70">
@@ -373,6 +388,7 @@ function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked
       )}
 
       <div className="space-y-2">
+        {lines.length > 0 && !locked && status !== 'accepted' && <Btn onClick={onDiscount} ghost>{totals.discount > 0 ? 'Change the discount' : 'Discount'}</Btn>}
         {lines.length > 0 && <Btn onClick={onPdf} busy={busy === 'pdf'} ghost>Show the quote (PDF)</Btn>}
         {!sent && needsApproval && !approved && !awaiting && lines.length > 0 && <Btn onClick={onSubmit} busy={busy === 'submit'}>Send to the office for approval</Btn>}
         {!sent && isStaff && (awaiting || (needsApproval && !approved)) && lines.length > 0 && <Btn onClick={onApprove} busy={busy === 'approve'} ghost>Approve this quote (office)</Btn>}
@@ -390,26 +406,27 @@ function LineSheet({ line, isStaff, locked, jobId, onChange, onSave, onRemove, o
   const ro = locked
   const qty = Number(line.quantity) || 0
   const step = ['m', 'm2'].includes(line.unit) ? 0.5 : 1
-  const setQty = (q) => onChange({ quantity: Math.max(step, Math.round(q / step) * step) }, false)
+  const minQty = line.covers_qty != null ? Number(line.covers_qty) : step
+  const setQty = (q) => onChange({ quantity: Math.max(minQty, Math.round(q / step) * step) }, false)
   const done = () => { onSave(); onClose() }
   return (
     <Sheet onClose={done} title={line.description}>
       {line.specification && <p className="-mt-2 mb-3 text-sm text-white/50">{line.specification}</p>}
       <div className="space-y-4">
         <div>
-          <Label>Quantity ({unitLabel(line.unit)})</Label>
+          <Label>{line.unit === 'fixed' ? 'Quantity' : `How many ${unitPlural(line.unit)}`}</Label>
           <div className="flex items-center gap-2">
             <button disabled={ro} onClick={() => setQty(qty - step)} className="h-14 w-14 rounded-xl bg-white/10 text-2xl font-bold active:bg-white/20 disabled:opacity-40">−</button>
             <input type="number" inputMode="decimal" step={step} value={line.quantity ?? ''} readOnly={ro} onChange={(e) => onChange({ quantity: e.target.value }, false)} onBlur={() => onChange({ quantity: Math.max(step, Number(line.quantity) || step) })}
               className="h-14 flex-1 rounded-xl border border-white/15 bg-white/5 text-center text-2xl font-extrabold outline-none focus:border-brand-yellow" />
             <button disabled={ro} onClick={() => setQty(qty + step)} className="h-14 w-14 rounded-xl bg-white/10 text-2xl font-bold active:bg-white/20 disabled:opacity-40">+</button>
           </div>
-          <p className="mt-1 text-right text-sm text-white/60">{line.office_to_price ? 'Office to price' : <>{gbp(line.unit_price)} {unitShort(line.unit)} {line.min_charge ? `· min ${gbp(line.min_charge)}` : ''} = <b className="text-brand-white">{gbpP(lineTotalPence(line))}</b> ex VAT</>}</p>
+          <p className="mt-1 text-right text-sm text-white/60">{line.office_to_price ? 'Office to price' : <>{lineMaths(line)} = <b className="text-brand-white">{gbpInc(lineTotalPence(line) / 100, line.vat_rate)}</b> inc VAT</>}</p>
         </div>
         {isStaff && (
           <div className="grid grid-cols-2 gap-2 rounded-xl border border-brand-yellow/30 bg-brand-yellow/5 p-3">
             <label className="text-xs text-white/60">Price ex VAT (office)<input type="number" inputMode="decimal" value={line.unit_price ?? ''} onChange={(e) => onChange({ unit_price: e.target.value === '' ? null : Number(e.target.value), office_to_price: false }, false)} onBlur={onSave} className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-base text-brand-white outline-none" /></label>
-            <label className="text-xs text-white/60">Minimum charge<input type="number" inputMode="decimal" value={line.min_charge ?? ''} onChange={(e) => onChange({ min_charge: e.target.value === '' ? null : Number(e.target.value) }, false)} onBlur={onSave} className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-base text-brand-white outline-none" /></label>
+            <label className="text-xs text-white/60">{line.covers_qty != null ? 'Each extra ex VAT (office)' : 'Minimum charge'}<input type="number" inputMode="decimal" value={(line.covers_qty != null ? line.extra_price : line.min_charge) ?? ''} onChange={(e) => onChange(line.covers_qty != null ? { extra_price: e.target.value === '' ? null : Number(e.target.value) } : { min_charge: e.target.value === '' ? null : Number(e.target.value) }, false)} onBlur={onSave} className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-base text-brand-white outline-none" /></label>
           </div>
         )}
         <div>
@@ -563,3 +580,49 @@ const Chip = ({ active, onClick, children }) => <button onClick={onClick} classN
 const Label = ({ children }) => <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-white/50">{children}</p>
 const Row = ({ l, v, bold }) => <div className={`flex justify-between py-0.5 ${bold ? 'text-base font-extrabold' : 'text-white/80'}`}><span>{l}</span><span className="tabular">{v}</span></div>
 const Btn = ({ onClick, busy, ghost, children }) => <button onClick={onClick} disabled={busy} className={`w-full rounded-xl py-3.5 text-sm font-bold disabled:opacity-50 ${ghost ? 'border border-white/20 text-brand-white' : 'bg-brand-yellow text-brand-black'}`}>{busy ? 'Working…' : children}</button>
+
+
+// Discount, the way the paper sheet works: down to the lowest price without asking, below that Lewis decides.
+function DiscountSheet({ quote, totals, onClose, onDone, say }) {
+  const [head, setHead] = useState(null)
+  const [inc, setInc] = useState(quote.discount_ex_vat ? String(Math.round(Number(quote.discount_ex_vat) * 120) / 100) : '')
+  const [reason, setReason] = useState(quote.discount_reason || '')
+  const [busy, setBusy] = useState(false)
+  const call = async (body) => {
+    const { data: { session } } = await supabase.auth.getSession()
+    const r = await fetch('/api/pc/quote-discount', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ quoteId: quote.id, ...body }) })
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Something went wrong'); return j
+  }
+  useEffect(() => { call({ action: 'headroom' }).then(setHead).catch((e) => say(e.message)) }, [])
+  const ex = Math.round((Number(inc) || 0) / 1.2 * 100) / 100
+  const headroomInc = head ? Math.round(head.headroom * 120) / 100 : null
+  const below = head && ex > head.headroom + 0.005
+  const apply = async () => {
+    setBusy(true)
+    try { const r = await call({ action: 'apply', amount: ex, reason }); say(r.status === 'pending' ? 'Sent to Lewis to approve' : ex ? 'Discount applied' : 'Discount removed'); await onDone() } catch (e) { say(e.message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center" onClick={onClose}>
+      <div className="w-full max-w-md rounded-t-2xl bg-neutral-900 p-5 text-brand-white sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-lg font-extrabold">Discount</h3>
+        <p className="mt-1 text-sm text-white/60">Works total {gbpP(totals.gross)} ex VAT ({gbpP(Math.round(totals.gross * 1.2))} inc).{head ? head.headroom > 0 ? ` You can take off up to ${gbpP(Math.round(head.headroom * 100))} ex VAT (${gbpP(Math.round(headroomInc * 100))} inc) without asking.` : ' Nothing on this quote can be discounted without asking Lewis.' : ' Checking the lowest prices…'}</p>
+        <label className="mt-3 block text-xs font-semibold text-white/60">Money off, inc VAT (£)
+          <input type="number" inputMode="decimal" step="1" value={inc} onChange={(e) => setInc(e.target.value)} className="mt-1 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-lg font-bold outline-none focus:border-brand-yellow" />
+        </label>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {head && head.headroom > 0 && <button onClick={() => setInc(String(headroomInc))} className="rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">Lowest price</button>}
+          {[50, 100, 250, 500].map((n) => <button key={n} onClick={() => setInc(String(n))} className="rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">£{n}</button>)}
+          <button onClick={() => setInc('')} className="rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">None</button>
+        </div>
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why (the customer will see this on the quote)" className="mt-3 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-base outline-none focus:border-brand-yellow" />
+        {Number(inc) > 0 && <p className={`mt-3 rounded-xl p-3 text-sm ${below ? 'bg-status-pending/15 text-status-pending' : 'bg-status-approved/15 text-status-approved'}`}>
+          {ex ? `${gbpP(ex * 100)} ex VAT off. New total ${gbpP(Math.round((totals.gross - ex) * 1.2 * 100))} inc VAT.` : ''}{below ? ' That is under the lowest price, so Lewis has to say yes before the quote can be sent.' : ''}
+        </p>}
+        <div className="mt-4 flex gap-2">
+          <button onClick={onClose} className="flex-1 rounded-xl border border-white/15 py-3 text-sm font-semibold">Cancel</button>
+          <button onClick={apply} disabled={busy || !head} className="flex-1 rounded-xl bg-brand-yellow py-3 text-sm font-bold text-brand-black disabled:opacity-50">{busy ? 'Saving…' : below ? 'Ask Lewis' : Number(inc) > 0 ? 'Apply' : 'Remove discount'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}

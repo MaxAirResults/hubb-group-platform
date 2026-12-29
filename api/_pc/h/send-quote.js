@@ -125,9 +125,10 @@ export default async function handler(req, res) {
       if (error) return res.status(400).json({ error: clean(error.message) })
       const status = r === 'accepted' ? 'accepted' : r === 'declined' ? 'declined' : 'quote_sent'
       const stage = r === 'accepted' ? 'accepted' : r === 'declined' ? 'lost' : 'quote_sent'
-      await sb.from('survey_jobs').update({ status, pipeline_stage: stage, updated_at: now }).eq('id', job.id)
+      const closeFields = r === 'accepted' ? { close_outcome: 'won', close_next_at: null } : r === 'declined' ? { close_outcome: 'lost', lost_reason: req.body?.reason || 'other', close_next_at: null } : { close_outcome: null, lost_reason: null }
+      await sb.from('survey_jobs').update({ status, pipeline_stage: stage, updated_at: now, ...closeFields }).eq('id', job.id)
       await audit('quote_response', r ? `${quote.quote_number} ${r} by the customer` : `${quote.quote_number} response cleared`)
-      if (job.survey_type === 'free' && r) { try { await moveFreeSurveyCard(job, r, { value: quote.total_inc_vat }) } catch (e) { console.error('GHL card', e.message) } }
+      if (r) { try { await moveFreeSurveyCard({ ...job, ...closeFields }, r, { value: quote.total_inc_vat }) } catch (e) { console.error('GHL card', e.message) } }
       let works = null
       if (r === 'accepted') { try { works = await worksFromSurvey(sb, job.id, quote.id) } catch (e) { console.error('worksFromSurvey', e.message) } }
       return res.status(200).json({ ok: true, works })

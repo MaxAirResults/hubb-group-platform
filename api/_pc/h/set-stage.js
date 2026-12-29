@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
   try {
     const profile = await requireStaff(req.headers.authorization)
-    const { jobId, stage, note } = req.body || {}
+    const { jobId, stage, note, reason } = req.body || {}
     if (!jobId || !stage) return res.status(400).json({ error: 'jobId and stage are required' })
     if (!PIPELINE.some((s) => s.key === stage)) return res.status(400).json({ error: `Unknown stage "${stage}"` })
 
@@ -22,6 +22,9 @@ export default async function handler(req, res) {
     if (error || !job) return res.status(404).json({ error: 'Job not found' })
 
     const patch = stagePatch(job, stage, note)
+    if (stage === 'lost') { patch.close_outcome = 'lost'; patch.lost_reason = reason || job.lost_reason || 'other'; patch.close_next_at = null }
+    else if (stage === 'accepted') { patch.close_outcome = 'won'; patch.close_next_at = null }
+    else if (['quote_sent', 'report_sent', 'surveyed', 'booked'].includes(stage)) { patch.close_outcome = null; patch.lost_reason = null }
     await sb.from('survey_jobs').update(patch).eq('id', jobId)
 
     // Free surveys live on their own GHL pipeline; paid ones on HUBB INBOUND SURVEY.

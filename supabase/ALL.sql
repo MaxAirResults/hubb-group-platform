@@ -1662,3 +1662,279 @@ drop policy if exists tasks_office on tasks;
 create policy tasks_office on tasks for all to authenticated
   using (is_group_owner() or exists (select 1 from division_members m where m.profile_id = auth.uid() and m.division_id = tasks.division_id and m.role in ('admin','manager')) or assigned_to = auth.uid())
   with check (is_group_owner() or exists (select 1 from division_members m where m.profile_id = auth.uid() and m.division_id = tasks.division_id and m.role in ('admin','manager')) or assigned_to = auth.uid());
+
+
+-- ===== 034_price_sheet_model.sql =====
+-- 034: the price list works like the surveyors' paper sheet.
+--   PRICE covers a set quantity (covers_qty of the unit), then EACH EXTRA (extra_price) per unit over.
+--   Items without covers_qty are plain per-unit (or fixed). LOWEST figures are office-only.
+-- Money stays ex VAT in the database; the phone shows inc VAT like the sheet.
+alter table pricing_templates
+  add column if not exists covers_qty numeric,      -- e.g. 8 (metres), 1 (room), 10 (m²); null = per unit
+  add column if not exists extra_price numeric,     -- ex VAT per unit over covers_qty
+  add column if not exists sheet_note text;         -- small print under the name on the sheet
+alter table price_item_costs
+  add column if not exists floor_price numeric,     -- lowest price ex VAT (never shown to the customer)
+  add column if not exists floor_extra numeric;     -- lowest each-extra ex VAT
+alter table quote_lines
+  add column if not exists covers_qty numeric,
+  add column if not exists extra_price numeric;
+
+create or replace function quote_lines_guard() returns trigger language plpgsql security definer set search_path = public as $$
+declare item pricing_templates; q quotes; staff boolean := is_staff();
+begin
+  select * into q from quotes where id = NEW.quote_id;
+  if q.engine = 'v2' then
+    if q.sent_to_customer_at is not null and not staff then raise exception 'This quote has been sent and cannot be changed'; end if;
+    if NEW.price_item_id is not null then
+      select * into item from pricing_templates where id = NEW.price_item_id;
+      if not staff then
+        if item.unit_price is null then raise exception 'That item has no price yet - add it as Office to price'; end if;
+        NEW.unit_price = item.unit_price; NEW.min_charge = item.min_charge; NEW.vat_rate = item.vat_rate;
+        NEW.covers_qty = item.covers_qty; NEW.extra_price = item.extra_price;
+        NEW.office_to_price = false;
+      else
+        NEW.unit_price = coalesce(NEW.unit_price, item.unit_price); NEW.min_charge = coalesce(NEW.min_charge, item.min_charge); NEW.vat_rate = coalesce(NEW.vat_rate, item.vat_rate);
+        NEW.covers_qty = coalesce(NEW.covers_qty, item.covers_qty); NEW.extra_price = coalesce(NEW.extra_price, item.extra_price);
+      end if;
+    elsif not staff then
+      if not NEW.office_to_price or coalesce(NEW.unit_price, 0) <> 0 then raise exception 'Items not on the price list must be added as Office to price'; end if;
+    end if;
+    if coalesce(NEW.quantity, 0) <= 0 then raise exception 'Quantity must be more than zero'; end if;
+    if coalesce(NEW.unit_price, 0) < 0 and not staff then raise exception 'No discounts or negative lines'; end if;
+    NEW.vat_rate = coalesce(NEW.vat_rate, 20);
+    if NEW.covers_qty is not null then
+      -- the sheet's maths: the price covers covers_qty; every unit over adds extra_price
+      NEW.line_total = round(coalesce(NEW.unit_price, 0) + greatest(0, coalesce(NEW.quantity, 1) - NEW.covers_qty) * coalesce(NEW.extra_price, 0), 2);
+    else
+      NEW.line_total = greatest(round(coalesce(NEW.quantity, 1) * coalesce(NEW.unit_price, 0), 2), coalesce(NEW.min_charge, 0));
+    end if;
+  else
+    NEW.line_total = round(coalesce(NEW.quantity, 1) * coalesce(NEW.unit_price, 0), 2);
+  end if;
+  return NEW;
+end $$;
+
+
+-- ===== 035_close_stage.sql =====
+-- 035: the Close stage. Every open quote carries a next action date; every
+-- touch (call, WhatsApp, visit) is logged; a job closes as won, lost (with a
+-- reason) or no works needed.
+alter table survey_jobs
+  add column if not exists close_next_at date,
+  add column if not exists close_outcome text check (close_outcome is null or close_outcome in ('won','lost','no_works')),
+  add column if not exists lost_reason text,
+  add column if not exists last_touch_at timestamptz,
+  add column if not exists touch_count int not null default 0;
+
+create table if not exists job_touches (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references survey_jobs(id) on delete cascade,
+  user_id uuid,
+  channel text not null check (channel in ('call','whatsapp','sms','email','visit','note')),
+  note text,
+  next_at date,
+  created_at timestamptz not null default now()
+);
+create index if not exists job_touches_job_idx on job_touches (job_id, created_at desc);
+alter table job_touches enable row level security;
+drop policy if exists touches_select on job_touches;
+create policy touches_select on job_touches for select to authenticated using (is_staff() or owns_job(job_id));
+drop policy if exists touches_insert on job_touches;
+create policy touches_insert on job_touches for insert to authenticated with check (user_id = auth.uid() and (is_staff() or owns_job(job_id)));
+
+create or replace function touch_rollup() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update survey_jobs set last_touch_at = NEW.created_at, touch_count = touch_count + 1,
+    close_next_at = coalesce(NEW.next_at, close_next_at), updated_at = now()
+  where id = NEW.job_id;
+  return NEW;
+end $$;
+drop trigger if exists touch_rollup on job_touches;
+create trigger touch_rollup after insert on job_touches for each row execute function touch_rollup();
+
+
+-- ===== 036_quote_discount.sql =====
+-- 036: a discount on the quote itself, with Lewis's say-so below the lowest price.
+--   Surveyors can take a quote down to the sheet's LOWEST figures without asking.
+--   Anything under that is a request: status 'pending' until Lewis approves or declines.
+--   The quote cannot be sent while a request is pending or declined.
+alter table quotes
+  add column if not exists discount_ex_vat numeric not null default 0,
+  add column if not exists discount_reason text,
+  add column if not exists discount_status text check (discount_status is null or discount_status in ('ok','pending','approved','declined')),
+  add column if not exists discount_requested_by uuid,
+  add column if not exists discount_requested_at timestamptz,
+  add column if not exists discount_decided_by uuid,
+  add column if not exists discount_decided_at timestamptz,
+  add column if not exists discount_note text;
+
+-- Surveyors see the lowest prices (they are on the paper sheet they carry). Cost stays office-only.
+create or replace view price_floors with (security_invoker = false) as
+  select item_id, floor_price, floor_extra from price_item_costs;
+grant select on price_floors to authenticated;
+
+-- Totals: lines less the discount; VAT and deposit follow the net figure.
+create or replace function quote_recalc(p_quote uuid) returns void language plpgsql security definer set search_path = public as $$
+declare gross numeric; vat_gross numeric; net numeric; vat numeric; dep_pct numeric; q quotes;
+begin
+  select * into q from quotes where id = p_quote;
+  if q.id is null or q.engine <> 'v2' then return; end if;
+  select coalesce(sum(line_total), 0), coalesce(sum(round(line_total * coalesce(vat_rate, 20) / 100, 2)), 0) into gross, vat_gross from quote_lines where quote_id = p_quote;
+  net := greatest(0, gross - coalesce(q.discount_ex_vat, 0));
+  vat := case when gross > 0 then round(vat_gross * net / gross, 2) else 0 end;
+  dep_pct := coalesce(q.deposit_pct, (select deposit_pct from pc_settings limit 1), 20);
+  update quotes set subtotal = net, vat_amount = vat, total_inc_vat = net + vat, deposit_pct = dep_pct,
+    deposit_amount = round((net + vat) * dep_pct / 100, 2) where id = p_quote;
+end $$;
+
+-- Guard: surveyors change the discount only through the server; a pending or declined request blocks sending.
+create or replace function quotes_guard() returns trigger language plpgsql security definer set search_path = public as $$
+declare staff boolean := is_staff(); bad int;
+begin
+  NEW.updated_at = now();
+  if TG_OP = 'INSERT' then NEW.created_by = coalesce(NEW.created_by, auth.uid()); end if;
+  if not staff and auth.uid() is not null then
+    if TG_OP = 'UPDATE' and (NEW.approved_at is distinct from OLD.approved_at or NEW.rejected_at is distinct from OLD.rejected_at
+        or NEW.reviewed_by is distinct from OLD.reviewed_by or NEW.needs_approval is distinct from OLD.needs_approval) then
+      raise exception 'Only the office can approve or reject a quote';
+    end if;
+    if TG_OP = 'UPDATE' and (NEW.discount_ex_vat is distinct from OLD.discount_ex_vat or NEW.discount_status is distinct from OLD.discount_status) then
+      raise exception 'Discounts are applied from the quote''s Discount button';
+    end if;
+  end if;
+  if NEW.engine = 'v2' then
+    select coalesce(NEW.total_inc_vat, 0) > coalesce((select quote_signoff_limit from pc_settings limit 1), -1) into NEW.needs_approval;
+    if TG_OP = 'UPDATE' and NEW.sent_to_customer_at is not null and OLD.sent_to_customer_at is null then
+      if NEW.needs_approval and NEW.approved_at is null then raise exception 'This quote needs office approval before it can be sent'; end if;
+      if NEW.discount_status = 'pending' then raise exception 'The discount is waiting for Lewis'; end if;
+      if NEW.discount_status = 'declined' then raise exception 'Lewis declined that discount - change it before sending'; end if;
+      select count(*) into bad from quote_lines where quote_id = NEW.id and (office_to_price or unit_price is null);
+      if bad > 0 then raise exception 'Office to price: % line(s) still need a price', bad; end if;
+      if NEW.valid_until is null then NEW.valid_until = current_date + coalesce(NEW.valid_days, 30); end if;
+    end if;
+  end if;
+  NEW.status = quote_status_of(NEW);
+  return NEW;
+end $$;
+
+
+-- ===== 037_pay_rules_and_handover.sql =====
+-- 037: pay rules per surveyor (weekly rate, per paid survey, commission %) and the works handover checklist.
+create table if not exists surveyor_pay_rules (
+  profile_id uuid primary key,
+  weekly_rate numeric not null default 0,
+  per_survey numeric not null default 0,
+  commission_pct numeric not null default 5,
+  notes text,
+  updated_at timestamptz not null default now()
+);
+alter table surveyor_pay_rules enable row level security;
+drop policy if exists pay_rules_staff on surveyor_pay_rules;
+create policy pay_rules_staff on surveyor_pay_rules for all to authenticated using (auth_role() in ('admin','owner')) with check (auth_role() in ('admin','owner'));
+-- Starting rules: David £500 a week + 5%; paid-survey surveyors £150 a survey + 5%.
+insert into surveyor_pay_rules (profile_id, weekly_rate, per_survey, commission_pct)
+select id, case when email ilike 'david%' then 500 else 0 end, case when email ilike 'david%' then 0 else 150 end, 5
+from pc_profiles where role = 'surveyor'
+on conflict (profile_id) do nothing;
+
+alter table jobs add column if not exists handover jsonb not null default '{}'::jsonb;
+
+
+-- ===== 038_security_tightening.sql =====
+-- 038: security tightening from the 29 Dec 2026 audit.
+-- 1. A person may only change their own name, phone and last division. Pay, owner flag, active: admins only.
+create or replace function profiles_self_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if is_group_owner() then return NEW; end if;
+  -- division admins may manage people in their divisions (Team page); everyone else only their own harmless fields
+  if exists (select 1 from division_members m where m.profile_id = NEW.id and is_division_admin(m.division_id)) and NEW.is_group_owner is not distinct from OLD.is_group_owner then return NEW; end if;
+  if NEW.id <> auth.uid() then raise exception 'You can only edit your own profile'; end if;
+  if NEW.is_group_owner is distinct from OLD.is_group_owner or NEW.active is distinct from OLD.active
+     or NEW.pay_type is distinct from OLD.pay_type or NEW.day_rate is distinct from OLD.day_rate
+     or NEW.email is distinct from OLD.email or NEW.field_role is distinct from OLD.field_role then
+    raise exception 'Only an admin can change that';
+  end if;
+  return NEW;
+end $$;
+drop trigger if exists profiles_self_guard on profiles;
+create trigger profiles_self_guard before update on profiles for each row when (auth.uid() is not null) execute function profiles_self_guard();
+
+-- 2. Field staff can update their own job but not the money, stage, assignment or division columns.
+drop policy if exists jobs_update on survey_jobs;
+create policy jobs_update on survey_jobs for update to authenticated
+  using (assigned_surveyor_id = auth.uid() or assigned_engineer_id = auth.uid() or is_staff())
+  with check (assigned_surveyor_id = auth.uid() or assigned_engineer_id = auth.uid() or is_staff());
+create or replace function survey_jobs_field_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or is_staff() then return NEW; end if;
+  if NEW.assigned_surveyor_id is distinct from OLD.assigned_surveyor_id or NEW.assigned_engineer_id is distinct from OLD.assigned_engineer_id
+     or NEW.payment_received_at is distinct from OLD.payment_received_at or NEW.deposit_paid_at is distinct from OLD.deposit_paid_at
+     or NEW.survey_fee_ex_vat is distinct from OLD.survey_fee_ex_vat or NEW.survey_fee_paid_at is distinct from OLD.survey_fee_paid_at
+     or NEW.close_outcome is distinct from OLD.close_outcome or NEW.lost_reason is distinct from OLD.lost_reason
+     or NEW.group_job_id is distinct from OLD.group_job_id or NEW.ghl_contact_id is distinct from OLD.ghl_contact_id then
+    raise exception 'That change is for the office';
+  end if;
+  -- a surveyor may move a job forward through survey stages only (booked → surveyed → quote_sent); won/lost go through the server
+  if NEW.pipeline_stage is distinct from OLD.pipeline_stage and NEW.pipeline_stage not in ('booked','surveyed','quote_requested','quote_sent','report_sent') then
+    raise exception 'That stage is set from the quote or by the office';
+  end if;
+  return NEW;
+end $$;
+drop trigger if exists survey_jobs_field_guard on survey_jobs;
+create trigger survey_jobs_field_guard before update on survey_jobs for each row execute function survey_jobs_field_guard();
+
+drop policy if exists jobs_update on jobs;
+create policy jobs_update on jobs for update to authenticated
+  using (is_division_staff(division_id) or assigned_to = auth.uid())
+  with check (is_division_staff(division_id) or assigned_to = auth.uid());
+create or replace function jobs_field_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or is_division_staff(OLD.division_id) then return NEW; end if;
+  if NEW.division_id is distinct from OLD.division_id or NEW.assigned_to is distinct from OLD.assigned_to or NEW.helper_id is distinct from OLD.helper_id
+     or NEW.works_value is distinct from OLD.works_value or NEW.customer_name is distinct from OLD.customer_name
+     or NEW.scheduled_date is distinct from OLD.scheduled_date or NEW.owner_id is distinct from OLD.owner_id then
+    raise exception 'That change is for the office';
+  end if;
+  return NEW;
+end $$;
+drop trigger if exists jobs_field_guard on jobs;
+create trigger jobs_field_guard before update on jobs for each row execute function jobs_field_guard();
+
+-- 3. Engineers: invoices they raise stay 'raised' (never 'paid' from the phone); pay items only 'held' and only their own share rows for the visit.
+create or replace function invoices_field_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or is_division_staff(NEW.division_id) then return NEW; end if;
+  if TG_OP = 'INSERT' and NEW.status not in ('draft','raised') then raise exception 'Only the office can mark an invoice paid'; end if;
+  if TG_OP = 'UPDATE' and (NEW.status is distinct from OLD.status and NEW.status not in ('draft','raised')) then raise exception 'Only the office can mark an invoice paid'; end if;
+  if TG_OP = 'UPDATE' and OLD.status = 'paid' then raise exception 'A paid invoice cannot be changed'; end if;
+  return NEW;
+end $$;
+drop trigger if exists invoices_field_guard on invoices;
+create trigger invoices_field_guard before insert or update on invoices for each row execute function invoices_field_guard();
+create or replace function pay_items_field_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or is_division_staff(NEW.division_id) then return NEW; end if;
+  if TG_OP = 'INSERT' and NEW.status <> 'held' then raise exception 'Pay is released by the office or by payment'; end if;
+  if TG_OP = 'UPDATE' and NEW.status is distinct from OLD.status then raise exception 'Pay is released by the office or by payment'; end if;
+  if TG_OP = 'UPDATE' and (NEW.total is distinct from OLD.total or NEW.profile_id is distinct from OLD.profile_id) then raise exception 'Pay amounts are set by the office'; end if;
+  return NEW;
+end $$;
+drop trigger if exists pay_items_field_guard on pay_items;
+create trigger pay_items_field_guard before insert or update on pay_items for each row execute function pay_items_field_guard();
+
+-- 4. Notifications and audit rows: only for yourself from the browser; the server (service role) writes the rest.
+drop policy if exists notifications_own on notifications;
+create policy notifications_own on notifications for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists audit_insert on audit_log;
+create policy audit_insert on audit_log for insert to authenticated with check (auth_role() is not null and (user_id is null or user_id = auth.uid()));
+
+-- 5. Nothing for anonymous visitors: views, number generators, floors.
+revoke all on price_floors from anon, public;
+revoke all on division_integration_status from anon, public;
+revoke all on pc_profiles from anon, public;
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+           where n.nspname = 'public' and p.proname in ('next_number','next_order_number','next_certificate_number','generate_job_number','generate_quote_number','quote_recalc')
+  loop execute format('revoke execute on function %s from anon, public', f.sig); end loop;
+end $$;

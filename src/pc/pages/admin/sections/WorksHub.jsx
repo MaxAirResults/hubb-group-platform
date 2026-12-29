@@ -2,9 +2,10 @@ import Board from '../../../../pages/office/Board'
 import Schedule from '../../../../pages/office/Schedule'
 import Materials from '../../../../pages/office/Materials'
 import Jobs from '../../../../pages/office/Jobs'
+import Guarantees from '../Guarantees'
 import { SectionHeader, useTab } from './Tabs'
 
-const TABS = [{ key: 'board', label: 'Board' }, { key: 'schedule', label: 'Schedule' }, { key: 'materials', label: 'Materials' }, { key: 'list', label: 'All works' }]
+const TABS = [{ key: 'board', label: 'Board' }, { key: 'schedule', label: 'Schedule' }, { key: 'materials', label: 'Materials' }, { key: 'list', label: 'All works' }, { key: 'guarantees', label: 'Guarantees' }]
 
 // Remedial works: from "quote won" to paid. One board, one schedule, one materials list.
 export default function WorksHub() {
@@ -17,6 +18,7 @@ export default function WorksHub() {
         {tab === 'schedule' && <Schedule />}
         {tab === 'materials' && <Materials />}
         {tab === 'list' && <Jobs />}
+        {tab === 'guarantees' && <Guarantees />}
       </div>
     </>
   )

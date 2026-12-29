@@ -1,5 +1,6 @@
 import { admin, requireStaff } from '../lib/supabaseAdmin.js'
 import { ghl, ghlLocationId } from '../lib/ghl.js'
+import { profileIdForGhlUser } from '../lib/ghlUsers.js'
 import { parseApptDateTime } from '../lib/ghlTime.js'
 import { SURVEY_CALENDARS, FREE_ONLY_UNTIL_CUTOVER } from '../lib/ghlConfig.js'
 import { alertMax } from '../lib/alert.js'
@@ -93,7 +94,10 @@ export default async function handler(req, res) {
       await alertMax('Booking sync corrected a survey booking', `The booking reconciler just fixed the following so they show correctly for the surveyor:\n\n${lines.join('\n')}`, null)
     }
 
-    return res.status(200).json({ ok: true, dry, window: `${todayStr} +45d`, changeCount: changes.length, changes })
+    // Keep GHL cards in step with jobs touched in the last 2 hours (stage, owner, value, tags).
+    let mirrored = []
+    if (!dry) { try { const { mirrorRecent } = await import('../lib/ghlMirror.js'); mirrored = (await mirrorRecent({ since: new Date(Date.now() - 2 * 3600e3).toISOString(), create: false })).filter((r) => r.changes?.length || r.skipped) } catch (e) { mirrored = [{ skipped: e.message }] } }
+    return res.status(200).json({ ok: true, dry, window: `${todayStr} +45d`, changeCount: changes.length, changes, mirrored })
   } catch (e) {
     return res.status(500).json({ error: e.message, changes })
   }
@@ -103,7 +107,9 @@ export default async function handler(req, res) {
 async function createJobFromEvent(sb, e, survey_date, survey_time, cal = {}) {
   let contact = {}
   let assigned = null
-  if (cal.assign_email) { const { data: p } = await sb.from('profiles').select('id').ilike('email', cal.assign_email).maybeSingle(); assigned = p?.id || null }
+  // Whoever GHL put on the appointment (round robin or the office) wins; else the calendar's default surveyor.
+  assigned = await profileIdForGhlUser(e.assignedUserId)
+  if (!assigned && cal.assign_email) { const { data: p } = await sb.from('pc_profiles').select('id').ilike('email', cal.assign_email).maybeSingle(); assigned = p?.id || null }
   try { const c = await ghl(`/contacts/${e.contactId}`); contact = c?.contact || {} } catch { /* use event title */ }
   const customerName = (contact.firstName || contact.lastName) ? `${contact.firstName || ''} ${contact.lastName || ''}`.trim() : (e.title || 'New booking')
   const address = contact.address1 ? [contact.address1, contact.city].filter(Boolean).join(', ') : (e.address || '')

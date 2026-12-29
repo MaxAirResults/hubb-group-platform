@@ -9,6 +9,7 @@ import PcOverview from './pc/pages/admin/sections/PcOverview'
 import FreeSurveys from './pc/pages/admin/sections/FreeSurveys'
 import PaidSurveys from './pc/pages/admin/sections/PaidSurveys'
 import WorksHub from './pc/pages/admin/sections/WorksHub'
+import CloseHub from './pc/pages/admin/sections/CloseHub'
 import PayHub from './pc/pages/admin/sections/PayHub'
 import SettingsHub from './pc/pages/admin/sections/SettingsHub'
 import PcJobDetail from './pc/pages/admin/AdminJobDetail'
@@ -30,6 +31,7 @@ import Timesheets from './pages/office/Timesheets'
 import Materials from './pages/office/Materials'
 import Invoices from './pages/office/Invoices'
 import Customers from './pages/office/Customers'
+import Customer from './pages/office/Customer'
 import Settings from './pages/office/Settings'
 import Insights from './pages/office/Insights'
 import PayPage from './pages/PayPage'
@@ -79,6 +81,7 @@ export default function App() {
               <Route path="materials" element={<Materials />} />
               <Route path="invoices" element={<Invoices />} />
               <Route path="customers" element={<Customers />} />
+              <Route path="customers/:key" element={<Customer />} />
               <Route path="settings" element={<Settings />} />
               <Route path="insights" element={<Insights />} />
               <Route path="rates" element={<Rates />} />
@@ -93,6 +96,7 @@ export default function App() {
                 <Route path="free" element={<FreeSurveys />} />
                 <Route path="paid" element={<PaidSurveys />} />
                 <Route path="works" element={<WorksHub />} />
+                <Route path="close" element={<CloseHub />} />
                 <Route path="pay" element={<PayHub />} />
                 <Route path="calendar" element={<PcTeamCalendar />} />
                 <Route path="pricing" element={<PcPriceList />} />
@@ -108,7 +112,7 @@ export default function App() {
                 <Route path="knowledge" element={<Navigate to="/office/surveys/settings?tab=knowledge" replace />} />
                 <Route path="instructions" element={<Navigate to="/office/surveys/settings?tab=rules" replace />} />
                 <Route path="fees" element={<Navigate to="/office/surveys/paid?tab=fees" replace />} />
-                <Route path="guarantees" element={<Navigate to="/office/surveys/paid?tab=guarantees" replace />} />
+                <Route path="guarantees" element={<Navigate to="/office/surveys/works?tab=guarantees" replace />} />
               </Route>
             </Route>
 

@@ -6,6 +6,8 @@ import Today from './pages/surveyor/Today'
 import AllJobs from './pages/surveyor/AllJobs'
 import Profile from './pages/surveyor/Profile'
 import Availability from './pages/surveyor/Availability'
+import Prices from './pages/surveyor/Prices'
+import MyQuotes from './pages/surveyor/MyQuotes'
 import JobDetail from './pages/surveyor/JobDetail'
 import SurveyForm from './pages/surveyor/survey/SurveyForm'
 import QuoteBuilder from './pages/surveyor/quote/QuoteBuilder'
@@ -31,6 +33,8 @@ export default function PcRoutes() {
           <Route path="surveyor" element={<ProtectedRoute allow={['surveyor']}><SurveyorLayout /></ProtectedRoute>}>
             <Route index element={<Today />} />
             <Route path="jobs" element={<AllJobs />} />
+            <Route path="prices" element={<Prices />} />
+            <Route path="quotes" element={<MyQuotes />} />
             <Route path="calendar" element={<Availability />} />
             <Route path="profile" element={<Profile />} />
             <Route path="job/:id" element={<JobDetail />} />

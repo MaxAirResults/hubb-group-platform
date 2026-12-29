@@ -43,7 +43,7 @@ export default function OrderForm() {
         supabase.from('quote_orders').select('*').eq('quote_id', quoteId).maybeSingle(),
       ])
       setJob(j); setQuote(q); setLines(ls || [])
-      const t = totalsPence(ls || [], q?.deposit_pct ?? 20)
+      const t = totalsPence(ls || [], q?.deposit_pct ?? 20, Math.round((Number(q?.discount_ex_vat) || 0) * 100))
       setO(ex || { quote_id: quoteId, job_id: id, order_number: '', customer_type: j?.customer_type || null, works_address: '', est_start: '', est_days: '', guarantee: [], deposit_method: null, deposit_paid: '', discount: 0, discount_reason: '', start_early: false, notes: '', customer_signature: '', customer_print_name: j?.customer_name || '', surveyor_signature: '', surveyor_print_name: profile?.full_name || '' })
       setLoading(false)
     })()
@@ -52,7 +52,7 @@ export default function OrderForm() {
   if (loading || !o) return <div className="flex min-h-full items-center justify-center bg-neutral-950"><Spinner light /></div>
   if (!job || !quote) return <div className="p-6 text-brand-white">Not found.</div>
 
-  const base = totalsPence(lines, quote.deposit_pct ?? 20)
+  const base = totalsPence(lines, quote.deposit_pct ?? 20, Math.round((Number(quote.discount_ex_vat) || 0) * 100))
   const discount = toPence(o.discount)
   const sub = base.subtotal - discount
   const vat = discount ? Math.round(base.vat * (sub / (base.subtotal || 1))) : base.vat

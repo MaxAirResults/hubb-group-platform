@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../../data/store'
 import { customersIn, divisionById } from '../../data/queries'
 import { useDivision } from '../../context/DivisionContext'
@@ -10,6 +10,7 @@ import { formatGBP } from '../../lib/money'
 import { Card, PageHeader, Empty, Pill } from '../../components/ui'
 import StatusBadge from '../../components/StatusBadge'
 import { SearchIcon } from '../../components/icons'
+import { groupCustomers, customerKey } from '../../lib/customers'
 
 // One record per customer, pulled together from their jobs. Loss adjusters
 // and housing associations show up here with everything they've sent us.
@@ -17,7 +18,7 @@ export default function Customers() {
   const s = useStore()
   const { division, isAll, divisionId } = useDivision()
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState(null)
+  const navigate = useNavigate()
   const base = customersIn(s, isAll ? null : divisionId)
   // Property Care: survey customers belong here too (they live in survey_jobs until they become works)
   const [surveys, setSurveys] = useState([])
@@ -28,17 +29,18 @@ export default function Customers() {
       .then(({ data }) => setSurveys(data || []))
   }, [pc])
   const all = useMemo(() => {
-    if (!surveys.length) return base
-    const keyOf = (c) => String(c.customer_email || c.customer_phone || c.customer_name || '').toLowerCase().replace(/\s+/g, '')
-    const map = new Map(base.map((c) => [c.key, { ...c, surveys: [] }]))
-    for (const sj of surveys) {
-      const key = keyOf(sj)
-      if (!map.has(key)) map.set(key, { key, name: sj.customer_name, phone: sj.customer_phone, email: sj.customer_email, source: sj.survey_type === 'free' ? 'Free survey' : 'Survey', jobs: [], surveys: [], billed: 0, outstanding: 0, last: sj.survey_date || sj.created_at.slice(0, 10), addresses: [] })
-      const c = map.get(key); c.surveys.push(sj)
-      const addr = `${sj.property_address}, ${sj.property_postcode}`; if (!c.addresses.includes(addr)) c.addresses.push(addr)
-      if ((sj.survey_date || '') > (c.last || '')) c.last = sj.survey_date
-    }
-    return [...map.values()].sort((a, b) => String(b.last).localeCompare(String(a.last)))
+    // Works jobs (with billing from the store) and surveys, grouped by shared phone or email
+    const workJobs = base.flatMap((c) => c.jobs.map((j) => ({ ...j, _c: c })))
+    const groups = groupCustomers([...workJobs.map((j) => ({ ...j, _kind: 'works' })), ...surveys.map((j) => ({ ...j, _kind: 'survey' }))])
+    return groups.map((g) => {
+      const jobs = g.records.filter((r) => r._kind === 'works'), svs = g.records.filter((r) => r._kind === 'survey')
+      const head = jobs[0] || svs[0]
+      const cs = [...new Set(jobs.map((j) => j._c))]
+      const last = [...jobs.map((j) => j.scheduled_date || j.created_at.slice(0, 10)), ...svs.map((j) => j.survey_date || j.created_at.slice(0, 10))].sort().slice(-1)[0]
+      return { key: customerKey(head), name: head.customer_name, phone: head.customer_phone, email: head.customer_email, source: jobs.length ? (cs[0]?.source || 'Works') : svs.some((x) => x.survey_type === 'free') ? 'Free survey' : 'Paid survey',
+        jobs, surveys: svs, billed: cs.reduce((t, c) => t + c.billed, 0), outstanding: cs.reduce((t, c) => t + c.outstanding, 0), last,
+        addresses: [...new Set([...jobs.map((j) => `${j.address}, ${j.postcode}`), ...svs.map((j) => `${j.property_address}, ${j.property_postcode}`)])] }
+    }).sort((a, b) => String(b.last).localeCompare(String(a.last)))
   }, [base, surveys])
   const list = useMemo(() => {
     const t = q.trim().toLowerCase()
@@ -55,14 +57,14 @@ export default function Customers() {
       </div>
       <Card>
         {list.length ? list.map((c) => {
-          const isOpen = open === c.key
+          const isOpen = false
           return (
             <div key={c.key} className="border-b border-white/5 last:border-0">
-              <button onClick={() => setOpen(isOpen ? null : c.key)} className="flex w-full flex-wrap items-center gap-4 px-5 py-3.5 text-left hover:bg-white/[0.04]">
+              <button onClick={() => navigate(`/office/customers/${encodeURIComponent(c.key)}`)} className="flex w-full flex-wrap items-center gap-4 px-5 py-3.5 text-left hover:bg-white/[0.04]">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm font-extrabold text-white">{c.name.charAt(0)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 text-sm font-bold text-white">{c.name}{c.jobs.length > 1 && <Pill tone="accent">{c.jobs.length} jobs</Pill>}</span>
-                  <span className="block truncate text-xs text-white/40">{c.phone}{c.email ? ` · ${c.email}` : ''} · {c.source}</span>
+                  <span className="block truncate text-xs text-white/40">{c.phone}{c.email ? ` · ${c.email}` : ''} · {c.source}{(c.surveys || []).length ? ` · ${(c.surveys || []).filter((x) => x.survey_type === 'free').length} free / ${(c.surveys || []).filter((x) => x.survey_type !== 'free').length} paid survey` : ''}</span>
                 </span>
                 <span className="hidden w-28 text-xs text-white/50 sm:block">Last {fmtDay(c.last)}</span>
                 <span className="w-24 text-right text-sm tabular text-white/70">{formatGBP(c.billed)}</span>

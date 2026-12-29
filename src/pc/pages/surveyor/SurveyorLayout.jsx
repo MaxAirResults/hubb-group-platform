@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { HomeIcon, ListIcon, PersonIcon, CalendarIcon } from '../../components/icons'
+import { HomeIcon, ListIcon, PersonIcon, CalendarIcon, TagIcon, PhoneIcon } from '../../components/icons'
 import NotificationBell from '../../components/NotificationBell'
 
 // Mobile-first shell for the surveyor: content area + fixed bottom nav.
@@ -45,7 +45,8 @@ export default function SurveyorLayout() {
         <div className="mx-auto flex max-w-md">
           <Tab to="/pc/surveyor" end icon={<HomeIcon />} label="Today" />
           <Tab to="/pc/surveyor/jobs" icon={<ListIcon />} label="All Jobs" />
-          <Tab to="/pc/surveyor/calendar" icon={<CalendarIcon />} label="Calendar" />
+          <Tab to="/pc/surveyor/quotes" icon={<PhoneIcon />} label="Quotes" />
+          <Tab to="/pc/surveyor/prices" icon={<TagIcon />} label="Prices" />
           <Tab to="/pc/surveyor/profile" icon={<PersonIcon />} label="Profile" />
         </div>
       </nav>

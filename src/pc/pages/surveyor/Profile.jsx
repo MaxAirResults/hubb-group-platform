@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import { supabase } from '../../lib/supabase'
@@ -27,6 +28,7 @@ export default function Profile() {
   return (
     <div className="mx-auto max-w-md px-5 pt-8">
       <h1 className="mb-6 text-2xl font-extrabold text-brand-white">Profile</h1>
+      <Link to="/pc/surveyor/calendar" className="mt-3 block rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-brand-white">My availability calendar →</Link>
 
       <div className="rounded-xl border border-white/10 bg-white/5 p-6">
         <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-brand-yellow text-2xl font-extrabold text-brand-black">

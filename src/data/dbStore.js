@@ -221,8 +221,26 @@ export const dispatchJob = (id, { assigned_to, scheduled_date, scheduled_time, h
   // Mirror it in GHL: a return visit is a new appointment on the customer's
   // contact (GHL then sends its confirmation); a moved slot moves the existing one.
   const moved = scheduled_date !== j.scheduled_date || scheduled_time !== j.scheduled_time
-  if (j.ghl_contact_id && (j.return_requested || moved)) await mirrorAppointment(id, scheduled_date, scheduled_time, j.return_requested ? 'return' : 'move')
+  if (worksJob && scheduled_date && !j.ghl_appointment_id) {
+    // Remedial works from a survey: first booking creates the GHL appointment (reminders) and sends our booking confirmation.
+    await mirrorAppointment(id, scheduled_date, scheduled_time, 'create')
+    await pcWorks('works-confirm', { jobId: id })
+  } else if (worksJob && scheduled_date && moved) {
+    await mirrorAppointment(id, scheduled_date, scheduled_time, 'move')
+    await pcWorks('works-confirm', { jobId: id, moved: true })
+  } else if (j.ghl_contact_id && (j.return_requested || moved)) await mirrorAppointment(id, scheduled_date, scheduled_time, j.return_requested ? 'return' : 'move')
 })
+
+// Property Care server steps that follow a works booking or payment. Best effort: the booking itself is already saved.
+async function pcWorks(name, body) {
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    const r = await fetch(`/api/pc/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify(body) })
+    const out = await r.json().catch(() => ({}))
+    if (!r.ok) console.warn(name, out.error || r.status)
+    return out
+  } catch (e) { console.warn(name, e.message); return null }
+}
 
 async function mirrorAppointment(job_id, date, time, mode) {
   try {
@@ -564,6 +582,7 @@ export const markPaid = (invoice_id, byId, via, extra = {}) => after(async () =>
   await log(j.id, d.id, byId || 'Stripe', `Payment received${via === 'card_machine' ? ' on the card machine' : ''}${inv.number ? ` for ${inv.number}` : ''}`)
   if (allPaid) {
     fail('job', (await supabase.from('jobs').update({ status: auto && report ? 'report_sent' : 'paid', updated_at: now() }).eq('id', j.id)).error)
+    if (d.settings.billing === 'quote' && j.pc_job_id) await pcWorks('works-paid', { jobId: j.id })
     if (auto && report) {
       fail('report', (await supabase.from('leak_reports').update({ sent_at: now(), sent_to: j.customer_email }).eq('job_id', j.id)).error)
       await log(j.id, d.id, 'System', `Report emailed to ${j.customer_email || 'the customer'} - automatic on payment`)

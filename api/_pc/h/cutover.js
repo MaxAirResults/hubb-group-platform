@@ -11,6 +11,14 @@ export default async function handler(req, res) {
   const action = req.query?.action || 'status'
   const here = `https://${req.headers.host}`
   try {
+    if (action === 'ghl-mirror') {
+      // Backfill: ?dry=1 lists what would move; ?create=1 also makes cards for jobs with none.
+      const { mirrorRecent } = await import('../lib/ghlMirror.js')
+      const results = await mirrorRecent({ dry: req.query.dry === '1', create: req.query.create === '1' })
+      const summary = {}
+      for (const r of results) for (const c of r.changes || []) summary[c.split(' → ')[0].split(' + ')[0]] = (summary[c.split(' → ')[0].split(' + ')[0]] || 0) + 1
+      return res.status(200).json({ count: results.length, changed: results.filter((r) => r.changes?.length).length, skipped: results.filter((r) => r.skipped).length, summary, results })
+    }
     if (action === 'status') {
       const names = ['STRIPE_SECRET_KEY', 'STRIPE_SURVEY_PRICE_ID', 'XERO_CLIENT_ID', 'XERO_CLIENT_SECRET', 'XERO_REDIRECT_URI', 'XERO_PAYMENT_ACCOUNT', 'ANTHROPIC_API_KEY', 'GHL_PC_TOKEN', 'GHL_PC_LOCATION_ID', 'PC_GHL_WEBHOOK_SECRET', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'AGENT_CMD_SECRET']
       const env = Object.fromEntries(names.map((n) => [n, process.env[n] ? (process.env[n] === '[SENSITIVE]' ? 'PLACEHOLDER' : 'set') : 'missing']))

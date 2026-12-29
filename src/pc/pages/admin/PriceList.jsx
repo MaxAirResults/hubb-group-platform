@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import Spinner from '../../components/Spinner'
-import { UNITS, unitLabel, gbp, parseCsv, toCsv, unitIn, slugify } from '../../lib/pricelist'
+import { UNITS, unitLabel, unitShort, unitPlural, gbp, gbpInc, incVat, sheetPrice, parseCsv, toCsv, unitIn, slugify } from '../../lib/pricelist'
+import { generatePriceSheetPdf } from '../../lib/pdf/priceSheetPdf'
 
 const ADMIN = ['admin', 'owner']
-const blank = { category: '', code: '', description: '', specification: '', unit: 'each', unit_price: '', vat_rate: 20, min_charge: '', included: '', not_included: '', guarantee: '', notes: '', active: true, cost: '' }
+const blank = { category: '', code: '', description: '', specification: '', sheet_note: '', unit: 'each', price_inc: '', covers_qty: '', extra_inc: '', vat_rate: 20, min_charge: '', included: '', not_included: '', guarantee: '', notes: '', no_discount: false, active: true, cost: '', floor_inc: '', floor_extra_inc: '' }
+// Prices are typed and shown inc VAT, the way the paper sheet reads. The database keeps ex VAT.
+const toEx = (inc, rate = 20) => (inc === '' || inc == null ? null : Math.round((Number(inc) / (1 + Number(rate) / 100)) * 100) / 100)
+const toInc = (ex, rate = 20) => (ex == null ? '' : incVat(ex, rate))
 const inputCls = 'w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm text-brand-white outline-none focus:border-brand-yellow'
 
 // The price list. Admins add, edit, deactivate, import from CSV, manage
@@ -50,6 +54,18 @@ export default function PriceList() {
     (!q || `${i.description} ${i.specification || ''} ${i.code || ''}`.toLowerCase().includes(q.toLowerCase()))), [items, cat, showInactive, q])
   const unpriced = items.filter((i) => i.active && i.unit_price == null).length
 
+  function printSheet(internal) { const doc = generatePriceSheetPdf({ items, categories: cats, costs, internal }); window.open(URL.createObjectURL(doc.output('blob')), '_blank') }
+  // Click a price in the table, type the new inc VAT figure, click away. Saved straight to the list.
+  async function quickSave(it, patch) {
+    const { error } = await supabase.from('pricing_templates').update(patch).eq('id', it.id)
+    if (error) return setError(error.message)
+    setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, ...patch } : x)))
+  }
+  async function quickSaveFloor(it, patch) {
+    const { error } = await supabase.from('price_item_costs').upsert({ item_id: it.id, ...(costs[it.id] || {}), ...patch }, { onConflict: 'item_id' })
+    if (error) return setError(error.message)
+    setCosts((c) => ({ ...c, [it.id]: { ...(c[it.id] || { item_id: it.id }), ...patch } }))
+  }
   async function toggleActive(it) {
     setItems((p) => p.map((r) => (r.id === it.id ? { ...r, active: !r.active } : r)))
     const { error: e } = await supabase.from('pricing_templates').update({ active: !it.active }).eq('id', it.id)
@@ -57,7 +73,7 @@ export default function PriceList() {
   }
 
   function exportCsv() {
-    const rows = items.map((i) => ({ category: catName(i.category), code: i.code || '', name: i.description, description: i.specification || '', unit: unitLabel(i.unit), price_ex_vat: i.unit_price ?? '', vat_rate: i.vat_rate ?? 20, minimum_charge: i.min_charge ?? '', included: i.included || '', not_included: i.not_included || '', guarantee: i.guarantee || '', cost_price: costs[i.id]?.cost ?? '', notes: i.notes || '', active: i.active ? 'yes' : 'no' }))
+    const rows = items.map((i) => ({ category: catName(i.category), code: i.code || '', name: i.description, description: i.sheet_note || i.specification || '', unit: unitLabel(i.unit), price_ex_vat: i.unit_price ?? '', covers_qty: i.covers_qty ?? '', extra_ex_vat: i.extra_price ?? '', vat_rate: i.vat_rate ?? 20, minimum_charge: i.min_charge ?? '', lowest_price_ex_vat: costs[i.id]?.floor_price ?? '', lowest_extra_ex_vat: costs[i.id]?.floor_extra ?? '', included: i.included || '', not_included: i.not_included || '', guarantee: i.guarantee || '', cost_price: costs[i.id]?.cost ?? '', notes: i.notes || '', active: i.active ? 'yes' : 'no' }))
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv' })); a.download = `hubb-price-list-${new Date().toISOString().slice(0, 10)}.csv`; a.click()
   }
 
@@ -74,14 +90,14 @@ export default function PriceList() {
       const slug = cats.find((c) => c.name.toLowerCase() === catIn.toLowerCase() || c.slug === slugify(catIn))?.slug || slugify(catIn)
       if (!cats.some((c) => c.slug === slug)) plan.newCats.add(JSON.stringify({ slug, name: catIn }))
       const unit = unitIn(r.unit)
-      if (!unit) { plan.skip.push({ row: i + 2, why: `unit "${r.unit}" not recognised (use each, linear metre, square metre, day, fixed)` }); continue }
+      if (!unit) { plan.skip.push({ row: i + 2, why: `unit "${r.unit}" not recognised (use each, room, metre, m2, day, week, hour, fixed)` }); continue }
       const price = r.price_ex_vat === '' ? null : Number(String(r.price_ex_vat).replace(/[£,]/g, ''))
       if (price != null && Number.isNaN(price)) { plan.skip.push({ row: i + 2, why: `bad price "${r.price_ex_vat}"` }); continue }
       const num = (v) => (v === '' || v == null ? null : Number(String(v).replace(/[£,%]/g, '')))
       const existing = (r.code && items.find((it) => (it.code || '').toLowerCase() === r.code.toLowerCase())) || items.find((it) => it.description.toLowerCase() === name.toLowerCase() && it.category === slug)
-      const row = { category: slug, code: r.code || null, description: name, specification: r.description || null, unit, unit_price: price, vat_rate: num(r.vat_rate) ?? 20, min_charge: num(r.minimum_charge), included: r.included || null, not_included: r.not_included || null, guarantee: r.guarantee || null, notes: r.notes || null, active: !/^(no|false|0|inactive)$/i.test(r.active || 'yes') }
-      const cost = num(r.cost_price)
-      ;(existing ? plan.update : plan.create).push({ ...row, id: existing?.id, cost })
+      const row = { category: slug, code: r.code || null, description: name, sheet_note: r.description || null, unit, unit_price: price, covers_qty: num(r.covers_qty), extra_price: num(r.extra_ex_vat), vat_rate: num(r.vat_rate) ?? 20, min_charge: num(r.minimum_charge), included: r.included || null, not_included: r.not_included || null, guarantee: r.guarantee || null, notes: r.notes || null, active: !/^(no|false|0|inactive)$/i.test(r.active || 'yes') }
+      const cost = num(r.cost_price); const floor_price = num(r.lowest_price_ex_vat); const floor_extra = num(r.lowest_extra_ex_vat)
+      ;(existing ? plan.update : plan.create).push({ ...row, id: existing?.id, cost, floor_price, floor_extra })
     }
     setImporting({ rows, plan })
   }
@@ -91,10 +107,10 @@ export default function PriceList() {
     setError('')
     for (const c of plan.newCats) { const { slug, name } = JSON.parse(c); await supabase.from('price_categories').upsert({ slug, name, sort: 90 }, { onConflict: 'slug' }) }
     for (const r of [...plan.create, ...plan.update]) {
-      const { cost, id, ...row } = r
+      const { cost, floor_price, floor_extra, id, ...row } = r
       const res = id ? await supabase.from('pricing_templates').update(row).eq('id', id).select('id').single() : await supabase.from('pricing_templates').insert(row).select('id').single()
       if (res.error) { setError(`${row.description}: ${res.error.message}`); continue }
-      if (cost != null) await supabase.from('price_item_costs').upsert({ item_id: res.data.id, cost }, { onConflict: 'item_id' })
+      if (cost != null || floor_price != null || floor_extra != null) await supabase.from('price_item_costs').upsert({ item_id: res.data.id, cost, floor_price, floor_extra }, { onConflict: 'item_id' })
     }
     setImporting(null); load()
   }
@@ -104,12 +120,15 @@ export default function PriceList() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-brand-white">Price list <span className="ml-1 text-lg font-semibold text-white/40">({visible.length})</span></h1>
-          {unpriced > 0 && <p className="mt-1 text-sm text-status-pending">{unpriced} active item{unpriced === 1 ? '' : 's'} without a price. They cannot go on a quote until priced.</p>}
+          <p className="mt-1 text-sm text-white/50">Every price inc VAT, as the surveyors see it. {canEdit ? 'Click a price to change it. The phones update straight away.' : ''}</p>
+          {unpriced > 0 && <p className="mt-1 text-sm text-status-pending">{unpriced} item{unpriced === 1 ? "" : "s"} marked call office (no price). They go on a quote as Office to price.</p>}
         </div>
         {canEdit && (
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setCatsOpen(true)} className={btnGhost}>Categories</button>
             <button onClick={() => setHistOpen(true)} className={btnGhost}>History</button>
+            <button onClick={() => printSheet(false)} className={btnGhost}>Print sheet</button>
+            <button onClick={() => printSheet(true)} className={btnGhost}>Office copy</button>
             <button onClick={exportCsv} className={btnGhost}>Export CSV</button>
             <label className={`${btnGhost} cursor-pointer`}>Import CSV<input type="file" accept=".csv,text/csv" className="hidden" onChange={pickCsv} /></label>
             <button onClick={() => setEditing('new')} className="rounded-xl bg-brand-yellow px-4 py-2 text-sm font-bold text-brand-black">+ Add item</button>
@@ -127,26 +146,32 @@ export default function PriceList() {
 
       {loading ? <div className="flex justify-center py-16"><Spinner light /></div> : (
         <div className="overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="bg-white/5 text-xs uppercase tracking-wider text-white/50"><tr>
-              <Th>Category</Th><Th>Item</Th><Th>Unit</Th><Th className="text-right">Price ex VAT</Th><Th className="text-right">Min</Th><Th className="text-right">VAT</Th>{canEdit && <Th className="text-right">Cost</Th>}<Th>Guarantee</Th>{canEdit && <Th className="text-right">Actions</Th>}
+              <Th>Job</Th><Th className="text-right">Price inc VAT</Th><Th>Covers</Th><Th className="text-right">Each extra inc VAT</Th>{canEdit && <Th className="text-right text-white/35">Lowest</Th>}{canEdit && <Th className="text-right text-white/35">Lowest extra</Th>}{canEdit && <Th className="text-right">Actions</Th>}
             </tr></thead>
             <tbody className="divide-y divide-white/5">
-              {visible.length === 0 ? <tr><td colSpan={9} className="px-4 py-10 text-center text-white/50">Nothing here yet.</td></tr> : visible.map((t) => (
-                <tr key={t.id} className={`bg-neutral-950 ${!t.active ? 'opacity-50' : ''}`}>
-                  <Td className="text-white/70">{catName(t.category)}</Td>
-                  <Td><p className="font-semibold text-brand-white">{t.code ? <span className="mr-1.5 text-xs text-white/40">{t.code}</span> : null}{t.description}</p>{t.specification && <p className="text-xs text-white/50">{t.specification}</p>}</Td>
-                  <Td className="text-white/70">{unitLabel(t.unit)}</Td>
-                  <Td className="text-right font-semibold text-brand-white">{t.unit_price == null ? <span className="rounded bg-status-pending/20 px-1.5 py-0.5 text-xs font-bold text-status-pending">To price</span> : gbp(t.unit_price)}</Td>
-                  <Td className="text-right text-white/70">{t.min_charge != null ? gbp(t.min_charge) : '–'}</Td>
-                  <Td className="text-right text-white/70">{t.vat_rate ?? 20}%</Td>
-                  {canEdit && <Td className="text-right text-white/70">{costs[t.id]?.cost != null ? gbp(costs[t.id].cost) : '–'}</Td>}
-                  <Td className="max-w-[160px] truncate text-white/60">{t.guarantee || '–'}</Td>
-                  {canEdit && <Td className="text-right"><div className="flex justify-end gap-2">
-                    <button onClick={() => setEditing(t)} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-brand-white hover:bg-white/5">Edit</button>
-                    <button onClick={() => toggleActive(t)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${t.active ? 'border border-status-declined/40 text-status-declined' : 'border border-status-approved/40 text-status-approved'}`}>{t.active ? 'Deactivate' : 'Activate'}</button>
-                  </div></Td>}
-                </tr>
+              {visible.length === 0 ? <tr><td colSpan={7} className="px-4 py-10 text-center text-white/50">Nothing here yet.</td></tr> : cats.filter((c) => visible.some((t) => t.category === c.slug)).concat(visible.some((t) => !cats.find((c) => c.slug === t.category)) ? [{ slug: '__other', name: 'Other' }] : []).map((c) => (
+                <Fragment key={c.slug}>
+                  <tr className="bg-brand-black"><td colSpan={7} className="px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-brand-white">{c.name}</td></tr>
+                  {visible.filter((t) => c.slug === '__other' ? !cats.find((x) => x.slug === t.category) : t.category === c.slug).map((t) => {
+                    const sp = sheetPrice(t); const fl = costs[t.id] || {}; const nd = t.notes === 'No discount'; const covers = t.covers_qty != null
+                    return (
+                      <tr key={t.id} className={`bg-neutral-950 ${!t.active ? 'opacity-50' : ''}`}>
+                        <Td><p className="font-semibold text-brand-white">{t.code ? <span className="mr-1.5 text-xs text-white/40">{t.code}</span> : null}{t.description}</p>{(t.sheet_note || t.specification) && <p className="text-xs text-white/50">{t.sheet_note || t.specification}</p>}{nd && <p className="text-[11px] text-white/40">No discount</p>}</Td>
+                        <Td className="text-right font-semibold text-brand-white">{canEdit ? <Money value={toInc(t.unit_price, t.vat_rate)} empty={t.unit_price == null ? sp.price : null} onSave={(v) => quickSave(t, { unit_price: toEx(v, t.vat_rate) })} /> : t.unit_price == null ? <span className="text-white/50">{sp.price}</span> : gbpInc(t.unit_price, t.vat_rate)}{t.unit_price != null && !covers && t.unit !== 'fixed' && <span className="ml-1 text-xs font-normal text-white/50">per {unitShort(t.unit)}</span>}</Td>
+                        <Td className="text-white/70">{canEdit && t.unit !== 'fixed' ? <span className="flex items-center gap-1 whitespace-nowrap">{covers ? (Number(t.covers_qty) === 1 ? 'First' : 'Up to') : 'Covers'} <Money value={t.covers_qty ?? ''} plain empty={<span className="text-white/30">–</span>} onSave={(v) => quickSave(t, { covers_qty: v === '' ? null : Number(v), extra_price: v === '' ? null : t.extra_price ?? t.unit_price })} /> {covers && Number(t.covers_qty) === 1 ? unitShort(t.unit) : unitPlural(t.unit)}</span> : t.unit === 'fixed' ? 'Fixed price' : sp.covers || (t.min_charge ? `min ${gbpInc(t.min_charge, t.vat_rate)}` : 'No minimum')}</Td>
+                        <Td className="text-right text-white/70">{covers ? (canEdit ? <><Money value={toInc(t.extra_price, t.vat_rate)} onSave={(v) => quickSave(t, { extra_price: toEx(v, t.vat_rate) })} /><span className="ml-1 text-xs text-white/50">per {unitShort(t.unit)}</span></> : sp.extra) : <span className="text-white/30">–</span>}</Td>
+                        {canEdit && <Td className="text-right text-white/50">{nd ? <span className="text-xs">No discount</span> : <Money value={toInc(fl.floor_price, t.vat_rate)} empty={<span className="text-white/30">–</span>} onSave={(v) => quickSaveFloor(t, { floor_price: toEx(v, t.vat_rate) })} />}</Td>}
+                        {canEdit && <Td className="text-right text-white/50">{covers && !nd ? <Money value={toInc(fl.floor_extra, t.vat_rate)} empty={<span className="text-white/30">–</span>} onSave={(v) => quickSaveFloor(t, { floor_extra: toEx(v, t.vat_rate) })} /> : <span className="text-white/30">–</span>}</Td>}
+                        {canEdit && <Td className="text-right"><div className="flex justify-end gap-2">
+                          <button onClick={() => setEditing(t)} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-brand-white hover:bg-white/5">Edit</button>
+                          <button onClick={() => toggleActive(t)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${t.active ? 'border border-status-declined/40 text-status-declined' : 'border border-status-approved/40 text-status-approved'}`}>{t.active ? 'Hide' : 'Show'}</button>
+                        </div></Td>}
+                      </tr>
+                    )
+                  })}
+                </Fragment>
               ))}
             </tbody>
           </table>
@@ -172,21 +197,33 @@ export default function PriceList() {
   )
 }
 
+// A figure you click to change. Enter or click away saves; Escape cancels. Blank clears it.
+function Money({ value, onSave, empty, plain }) {
+  const [editing, setEditing] = useState(false)
+  const [v, setV] = useState('')
+  if (!editing) return <button onClick={() => { setV(value === '' || value == null ? '' : String(value)); setEditing(true) }} className="rounded px-1 -mx-1 hover:bg-white/10" title="Click to change">{value === '' || value == null ? (empty ?? <span className="text-white/30">–</span>) : plain ? Number(value) : gbp(value)}</button>
+  const done = () => { setEditing(false); const n = v.trim(); if (n === (value === '' || value == null ? '' : String(value))) return; if (n !== '' && Number.isNaN(Number(n))) return; onSave(n === '' ? '' : Number(n)) }
+  return <input autoFocus type="number" inputMode="decimal" step={plain ? '0.5' : '0.01'} value={v} onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setV(value ?? ''); setEditing(false) } }} className="w-24 rounded border border-brand-yellow bg-white/10 px-1.5 py-0.5 text-right text-sm text-brand-white outline-none" />
+}
+
 // Declared once, outside EditItem, so inputs keep focus between keystrokes.
 const L = ({ l, k, f, set, children }) => <label className="block text-xs font-medium text-white/60">{l}<div className="mt-1">{children || <input value={f[k] ?? ''} onChange={set(k)} className={inputCls} />}</div></label>
 
 function EditItem({ item, cost, cats, onClose, onSaved, onError }) {
-  const [f, setF] = useState(item ? { ...blank, ...item, unit_price: item.unit_price ?? '', min_charge: item.min_charge ?? '', cost: cost?.cost ?? '' } : { ...blank, category: cats[0]?.slug || '' })
+  const [f, setF] = useState(item ? { ...blank, ...item, price_inc: toInc(item.unit_price, item.vat_rate), covers_qty: item.covers_qty ?? '', extra_inc: toInc(item.extra_price, item.vat_rate), min_charge: item.min_charge ?? '', sheet_note: item.sheet_note ?? '', no_discount: item.notes === 'No discount', notes: item.notes === 'No discount' ? '' : item.notes ?? '', cost: cost?.cost ?? '', floor_inc: toInc(cost?.floor_price, item.vat_rate), floor_extra_inc: toInc(cost?.floor_extra, item.vat_rate) } : { ...blank, category: cats[0]?.slug || '' })
   const [saving, setSaving] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   async function save() {
     if (!f.category || !f.description.trim()) return onError('Category and name are required.')
     setSaving(true); onError('')
     const num = (v) => (v === '' || v == null ? null : Number(v))
-    const row = { category: f.category, code: f.code?.trim() || null, description: f.description.trim(), specification: f.specification?.trim() || null, unit: f.unit, unit_price: num(f.unit_price), vat_rate: num(f.vat_rate) ?? 20, min_charge: num(f.min_charge), included: f.included?.trim() || null, not_included: f.not_included?.trim() || null, guarantee: f.guarantee?.trim() || null, notes: f.notes?.trim() || null, active: Boolean(f.active) }
+    const rate = num(f.vat_rate) ?? 20
+    const covers = f.unit === 'fixed' ? null : num(f.covers_qty)
+    const row = { category: f.category, code: f.code?.trim() || null, description: f.description.trim(), specification: f.specification?.trim() || null, sheet_note: f.sheet_note?.trim() || null, unit: f.unit, unit_price: toEx(f.price_inc, rate), covers_qty: covers, extra_price: covers != null ? toEx(f.extra_inc, rate) : null, vat_rate: rate, min_charge: covers != null ? null : num(f.min_charge), included: f.included?.trim() || null, not_included: f.not_included?.trim() || null, guarantee: f.guarantee?.trim() || null, notes: f.no_discount ? 'No discount' : f.notes?.trim() || null, active: Boolean(f.active) }
     const res = item ? await supabase.from('pricing_templates').update(row).eq('id', item.id).select('id').single() : await supabase.from('pricing_templates').insert(row).select('id').single()
     if (res.error) { setSaving(false); return onError(res.error.message) }
-    if (f.cost !== '' && f.cost != null) await supabase.from('price_item_costs').upsert({ item_id: res.data.id, cost: Number(f.cost) }, { onConflict: 'item_id' })
+    const costRow = { item_id: res.data.id, cost: num(f.cost), floor_price: toEx(f.floor_inc, rate), floor_extra: covers != null ? toEx(f.floor_extra_inc, rate) : null }
+    if (costRow.cost != null || costRow.floor_price != null || costRow.floor_extra != null) await supabase.from('price_item_costs').upsert(costRow, { onConflict: 'item_id' })
     else if (cost) await supabase.from('price_item_costs').delete().eq('item_id', res.data.id)
     setSaving(false); onSaved()
   }
@@ -197,16 +234,23 @@ function EditItem({ item, cost, cats, onClose, onSaved, onError }) {
         <L l="Code (optional)" k="code" f={f} set={set} />
         <div className="sm:col-span-2"><L l="Name (what the customer sees)" k="description" f={f} set={set} /></div>
         <div className="sm:col-span-2"><L l="Plain-English description" k="specification" f={f} set={set}><textarea rows={2} value={f.specification ?? ''} onChange={set('specification')} className={inputCls} /></L></div>
+        <div className="sm:col-span-2"><L l="Small print under the name on the sheet (optional)" k="sheet_note" f={f} set={set} /></div>
         <L l="Unit" k="unit" f={f} set={set}><select value={f.unit} onChange={set('unit')} className={inputCls}>{UNITS.filter((u) => u.value !== 'item').map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</select></L>
-        <L l="Price ex VAT (£) - blank = to price" k="unit_price" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.unit_price} onChange={set('unit_price')} className={inputCls} /></L>
         <L l="VAT rate (%)" k="vat_rate" f={f} set={set}><input type="number" inputMode="decimal" value={f.vat_rate} onChange={set('vat_rate')} className={inputCls} /></L>
-        <L l="Minimum charge (£, optional)" k="min_charge" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.min_charge} onChange={set('min_charge')} className={inputCls} /></L>
+        <L l={`Price inc VAT (£)${f.covers_qty !== '' && f.unit !== 'fixed' ? ' - covers the quantity below' : f.unit === 'fixed' ? '' : ` per ${unitShort(f.unit)}`} - blank = call office`} k="price_inc" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.price_inc} onChange={set('price_inc')} className={inputCls} /></L>
+        {f.unit !== 'fixed' && <L l={`Covers how many ${unitPlural(f.unit)} (blank = plain per-${unitShort(f.unit)} price)`} k="covers_qty" f={f} set={set}><input type="number" inputMode="decimal" step="0.5" value={f.covers_qty} onChange={set('covers_qty')} className={inputCls} /></L>}
+        {f.unit !== 'fixed' && (f.covers_qty !== '' ? <L l={`Each extra ${unitShort(f.unit)} inc VAT (£)`} k="extra_inc" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.extra_inc} onChange={set('extra_inc')} className={inputCls} /></L>
+          : <L l="Minimum charge ex VAT (£, optional)" k="min_charge" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.min_charge} onChange={set('min_charge')} className={inputCls} /></L>)}
+        {f.price_inc !== '' && <p className="text-xs text-white/50 sm:col-span-2">Stored ex VAT as {gbp(toEx(f.price_inc, f.vat_rate))}{f.covers_qty !== '' && f.unit !== 'fixed' && f.extra_inc !== '' ? `, then ${gbp(toEx(f.extra_inc, f.vat_rate))} per ${unitShort(f.unit)} over ${f.covers_qty}` : ''}.</p>}
+        <label className="flex items-center gap-2 text-sm text-white/80 sm:col-span-2"><input type="checkbox" checked={Boolean(f.no_discount)} onChange={set('no_discount')} className="h-4 w-4 accent-brand-yellow" />No discount on this item (fixed price, no lowest figure)</label>
+        {!f.no_discount && <L l="Lowest price inc VAT (£) - office only, never shown to the customer" k="floor_inc" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.floor_inc} onChange={set('floor_inc')} className={inputCls} /></L>}
+        {!f.no_discount && f.covers_qty !== '' && f.unit !== 'fixed' && <L l={`Lowest each extra ${unitShort(f.unit)} inc VAT (£)`} k="floor_extra_inc" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.floor_extra_inc} onChange={set('floor_extra_inc')} className={inputCls} /></L>}
         <div className="sm:col-span-2"><L l="What's included" k="included" f={f} set={set}><textarea rows={2} value={f.included ?? ''} onChange={set('included')} className={inputCls} /></L></div>
         <div className="sm:col-span-2"><L l="What's not included" k="not_included" f={f} set={set}><textarea rows={2} value={f.not_included ?? ''} onChange={set('not_included')} className={inputCls} /></L></div>
         <L l="Guarantee" k="guarantee" f={f} set={set} />
-        <L l="Cost price (£, admins only, never shown to surveyors or customers)" k="cost" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.cost} onChange={set('cost')} className={inputCls} /></L>
+        <L l="Cost price ex VAT (£, office only)" k="cost" f={f} set={set}><input type="number" inputMode="decimal" step="0.01" value={f.cost} onChange={set('cost')} className={inputCls} /></L>
         <div className="sm:col-span-2"><L l="Internal notes" k="notes" f={f} set={set} /></div>
-        <label className="flex items-center gap-2 text-sm text-white/80"><input type="checkbox" checked={Boolean(f.active)} onChange={set('active')} className="h-4 w-4 accent-brand-yellow" />Active (can be added to quotes)</label>
+        <label className="flex items-center gap-2 text-sm text-white/80"><input type="checkbox" checked={Boolean(f.active)} onChange={set('active')} className="h-4 w-4 accent-brand-yellow" />Shown on the sheet and can be quoted</label>
       </div>
       <div className="mt-5 flex gap-3"><button onClick={onClose} disabled={saving} className={`${btnGhost} flex-1`}>Cancel</button><button onClick={save} disabled={saving} className="flex-1 rounded-xl bg-brand-yellow py-2.5 text-sm font-bold text-brand-black disabled:opacity-60">{saving ? 'Saving…' : 'Save'}</button></div>
     </Modal>
@@ -237,14 +281,14 @@ function Categories({ cats, onClose, onError }) {
 function History({ rows, items, people, onClose }) {
   const name = (id) => items.find((i) => i.id === id)?.description || 'deleted item'
   const diff = (r) => {
-    if (r.table_name === 'price_item_costs') return r.op === 'DELETE' ? 'cost price removed' : `cost price ${r.before?.cost != null ? `${gbp(r.before.cost)} → ` : ''}${gbp(r.after?.cost)}`
+    if (r.table_name === 'price_item_costs') { if (r.op === 'DELETE') return 'office figures removed'; const ch = []; for (const k of ['cost', 'floor_price', 'floor_extra']) if (String(r.before?.[k] ?? '') !== String(r.after?.[k] ?? '')) ch.push(`${{ cost: 'cost', floor_price: 'lowest', floor_extra: 'lowest extra' }[k]}: ${r.before?.[k] != null ? gbp(r.before[k]) : '–'} → ${r.after?.[k] != null ? gbp(r.after[k]) : '–'}`); return ch.join(', ') || 'office figures saved' }
     if (r.op === 'INSERT') return `added at ${r.after?.unit_price == null ? 'no price' : gbp(r.after.unit_price)}`
     if (r.op === 'DELETE') return 'deleted'
     const ch = []
-    for (const k of ['unit_price', 'min_charge', 'vat_rate', 'active', 'description', 'unit', 'category', 'guarantee']) if (String(r.before?.[k] ?? '') !== String(r.after?.[k] ?? '')) ch.push(`${k.replace('_', ' ')}: ${fmt(r.before?.[k], k)} → ${fmt(r.after?.[k], k)}`)
+    for (const k of ['unit_price', 'covers_qty', 'extra_price', 'min_charge', 'vat_rate', 'active', 'description', 'unit', 'category', 'guarantee', 'notes']) if (String(r.before?.[k] ?? '') !== String(r.after?.[k] ?? '')) ch.push(`${k.replace('_', ' ')}: ${fmt(r.before?.[k], k)} → ${fmt(r.after?.[k], k)}`)
     return ch.join('; ') || 'details edited'
   }
-  const fmt = (v, k) => (v == null || v === '' ? '–' : ['unit_price', 'min_charge'].includes(k) ? gbp(v) : String(v))
+  const fmt = (v, k) => (v == null || v === '' ? '–' : ['unit_price', 'min_charge', 'extra_price'].includes(k) ? `${gbp(v)} ex VAT` : String(v))
   return (
     <Modal title="Price changes" onClose={onClose} wide>
       <div className="max-h-[60vh] overflow-y-auto">

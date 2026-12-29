@@ -46,6 +46,35 @@ export const FIELD = {
   surveyPaymentLink: 'IlVkImCvd73t1JjapYMS', // contact.survey_payment_link — the per-job survey fee link for the WhatsApp workflow
 }
 
+// The two pipelines a survey job can live on, with the shared five stages the
+// app moves cards through (new → booked → surveyed → quoted → won / lost).
+// Stage ids survive renames in GHL, so renaming a stage there changes nothing here.
+export const FREE_PIPELINE_ID = 'ibjVLLGABOBCN6hRWdzv'
+export const FREE_STAGE = {
+  newLead: 'c03a00c7-7808-4686-899c-8b0978651dad',
+  surveyBooked: '76140d7f-7fb1-41d4-89e3-7fe34115cec9',
+  noShow: '6c211050-176f-4a31-9c27-feda96d4d05d',
+  surveyDone: '385ce79c-4ed3-41be-b1eb-f3e395aa0433',
+  quoted: 'a566b6f7-4fd9-417d-964f-cb15485527e7', // added 29 Dec 2026
+  sold: '3f9166f6-dbae-46f0-8947-3af1db606f54',
+  notSold: 'dfc4d2a7-5cef-4476-90ce-20e997046920',
+}
+const stageNamer = (names) => (id) => names[id] || id
+export const PIPELINES = {
+  paid: {
+    name: 'Paid Survey', id: SURVEY_PIPELINE_ID, defaultOwner: null,
+    stages: { new: SURVEY_STAGE.newLead, booked: SURVEY_STAGE.surveyBooked, surveyed: SURVEY_STAGE.surveyComplete, quoted: SURVEY_STAGE.quoteReportSent, won: SURVEY_STAGE.jobWon, lost: SURVEY_STAGE.jobLost },
+    stageName: stageNamer({ [SURVEY_STAGE.newLead]: 'New lead', '1667124d-aa7c-40b1-a586-66749d9b0076': 'Chasing 1', '66a331db-372e-4724-a984-182c1db59499': 'Chasing 2', '3df00931-7644-41ee-a506-3b078d50ba2c': 'Chasing 3', [SURVEY_STAGE.surveyBooked]: 'Booked', [SURVEY_STAGE.surveyComplete]: 'Surveyed', [SURVEY_STAGE.quoteReportSent]: 'Quoted', [SURVEY_STAGE.jobWon]: 'Won', [SURVEY_STAGE.jobLost]: 'Lost' }),
+  },
+  free: {
+    name: 'Free Survey', id: FREE_PIPELINE_ID, defaultOwner: 'RBwoaWichh2D0Kbw8YvB', // David
+    stages: { new: FREE_STAGE.newLead, booked: FREE_STAGE.surveyBooked, surveyed: FREE_STAGE.surveyDone, quoted: FREE_STAGE.quoted, won: FREE_STAGE.sold, lost: FREE_STAGE.notSold },
+    stageName: stageNamer({ [FREE_STAGE.newLead]: 'New lead', 'c61de019-d0a7-474c-a4ed-66f6c97da0e8': 'Chasing 1', '80d2bf3d-b85b-4946-aa73-c9b764446e6a': 'Chasing 2', '2806fd13-9839-4883-ad63-a611609ecb9c': 'Chasing 3', [FREE_STAGE.surveyBooked]: 'Booked', [FREE_STAGE.noShow]: 'No show', [FREE_STAGE.surveyDone]: 'Surveyed', [FREE_STAGE.quoted]: 'Quoted', [FREE_STAGE.sold]: 'Won', [FREE_STAGE.notSold]: 'Lost' }),
+  },
+}
+// Tags the app writes on the contact so smart lists work without anyone remembering.
+export const GHL_TAGS = { free: 'free-survey', paid: 'paid-survey', surveyed: 'surveyed', quoted: 'quoted', customer: 'customer', worksComplete: 'works-complete', lost: 'lost' }
+
 // Tag the app adds to fire Max's GHL WhatsApp payment workflow (which sends
 // {{contact.survey_payment_link}}). Set the workflow trigger to this tag.
 export const TAG_SURVEY_PAYMENT = 'request-survey-payment'

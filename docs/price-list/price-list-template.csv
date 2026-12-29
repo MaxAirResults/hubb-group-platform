@@ -1,17 +1,5 @@
-category,code,name,description,unit,price_ex_vat,vat_rate,minimum_charge,included,not_included,guarantee,cost_price,notes,active
-Damp proofing,DP-01,Chemical DPC injection,"Silicone cream injection to masonry at 150mm centres, single course",linear metre,85.00,20,,,,,,,yes
-Damp proofing,DP-02,Waterproof render system,Three coat waterproof render to internal wall face,square metre,65.00,20,,,,,,,yes
-Damp proofing,DP-03,Drainage membrane,"Cavity drain membrane, tanked and sealed at perimeter",square metre,55.00,20,,,,,,,yes
-Damp proofing,DP-04,Waste removal,Removal and disposal of waste from site,fixed,100.00,20,,,,,,,yes
-Mould treatment,MT-01,HEPA mould treatment - minor,"Full biocide treatment, HEPA vacuum, anti-mould coating - 1 room",fixed,350.00,20,,,,,,,yes
-Mould treatment,MT-02,HEPA mould treatment - moderate,"Full biocide treatment, HEPA vacuum, anti-mould coating - up to 3 rooms",fixed,750.00,20,,,,,,,yes
-Mould treatment,MT-03,HEPA mould treatment - severe,"Full containment, biocide treatment, HEPA vacuum, anti-mould coating - whole property",fixed,1400.00,20,,,,,,,yes
-Ventilation,VN-01,PIV unit supply and install,"Positive input ventilation unit, loft-mounted, includes commissioning",each,595.00,20,,,,,,,yes
-Ventilation,VN-02,Extractor fan - bathroom,"Humidity-controlled extractor fan, supply and install",each,185.00,20,,,,,,,yes
-Ventilation,VN-03,Extractor fan - kitchen,"Humidity-controlled extractor fan, supply and install",each,195.00,20,,,,,,,yes
-Other,OT-01,Damp and mould survey,"Full room-by-room survey, moisture readings, written report",fixed,399.00,20,,,,,,,yes
-Other,OT-02,Follow-up survey,Post-remediation check survey and report,fixed,120.00,20,,,,,,,yes
-Timber,,,,,,20,,,,,,,yes
-Plastering and making good,,,,,,20,,,,,,,yes
-Insulation,,,,,,20,,,,,,,yes
-External works,,,,,,20,,,,,,,yes
+category,code,name,description,unit,price_ex_vat,covers_qty,extra_ex_vat,vat_rate,minimum_charge,lowest_price_ex_vat,lowest_extra_ex_vat,included,not_included,guarantee,cost_price,notes,active
+3. Rising damp and plastering,D1,Rising damp treatment complete,,m,2870,8,349,20,,2230,271,,,,,,yes
+1. Mould,M2,"Mould treatment, bathroom or box room only",,fixed,795,,,20,,595,,,,,,,yes
+3. Rising damp and plastering,D13,Take off and refit skirting,"Add-on, no minimum",m,45,,,20,,35,,,,,,,yes
+11. Surveys and reports,S1,Damp and mould survey with written report,,fixed,399,,,20,,,,,,,,No discount,yes

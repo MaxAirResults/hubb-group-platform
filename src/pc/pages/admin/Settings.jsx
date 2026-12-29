@@ -11,6 +11,7 @@ export default function Settings() {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const [xero, setXero] = useState(null)
+  const connectXero = async () => { const { data: { session } } = await supabase.auth.getSession(); const r = await fetch('/api/pc/xero-callback?action=begin', { headers: { Authorization: `Bearer ${session?.access_token || ''}` } }); const d = await r.json().catch(() => ({})); if (d.url) window.location.href = d.url; else alert(d.error || 'Could not start the Xero connection') }
   const [xeroMsg, setXeroMsg] = useState('')
   const [pushState, setPushState] = useState('off') // off | enabled | denied | unsupported
   const [pushBusy, setPushBusy] = useState(false)
@@ -31,6 +32,7 @@ export default function Settings() {
     try {
       const { data: { session } } = await supabase.auth.getSession()
       const r = await fetch('/api/pc/xero-callback?action=status', { headers: { Authorization: `Bearer ${session?.access_token || ''}` } })
+      // (connect is started by connectXero below: an authenticated call that returns Xero's consent URL)
       if (r.ok) setXero(await r.json())
     } catch { /* leave null */ }
   }
@@ -162,12 +164,12 @@ export default function Settings() {
                 <p className="text-sm font-semibold text-status-approved">● Connected{xero.tenantName ? ` — ${xero.tenantName}` : ''}</p>
                 {xero.connectedAt && <p className="text-xs text-white/40">Since {new Date(xero.connectedAt).toLocaleDateString('en-GB')}</p>}
               </div>
-              <a href={xero.connectUrl} className="rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold text-brand-white hover:bg-white/5">Reconnect</a>
+              <button onClick={connectXero} className="rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold text-brand-white hover:bg-white/5">Reconnect</button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-white/60">Not connected yet.</p>
-              <a href={xero.connectUrl} className="rounded-lg bg-brand-yellow px-4 py-2 text-sm font-bold text-brand-black">Connect Xero</a>
+              <button onClick={connectXero} className="rounded-lg bg-brand-yellow px-4 py-2 text-sm font-bold text-brand-black">Connect Xero</button>
             </div>
           )}
         </div>

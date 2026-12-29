@@ -130,3 +130,9 @@ export const BellIcon = (p) => (
   </svg>
 )
 
+
+export const PhoneIcon = (p) => (
+  <svg {...base} width="20" height="20" {...p}>
+    <path d="M5 3h3.5l1.8 4.3-2.2 1.5a11.5 11.5 0 0 0 5.1 5.1l1.5-2.2L19 13.5V17a2 2 0 0 1-2.2 2A15 15 0 0 1 3 5.2 2 2 0 0 1 5 3Z" />
+  </svg>
+)

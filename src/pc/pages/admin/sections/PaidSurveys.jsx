@@ -4,10 +4,9 @@ import { PcScopeProvider } from '../../../context/scope'
 import Pipeline from '../Pipeline'
 import AdminJobs from '../AdminJobs'
 import SurveyFees from '../SurveyFees'
-import Guarantees from '../Guarantees'
 import { SectionHeader, Stat, useTab } from './Tabs'
 
-const TABS = [{ key: 'board', label: 'Board' }, { key: 'jobs', label: 'All paid surveys' }, { key: 'approve', label: 'Quotes to approve' }, { key: 'fees', label: 'Survey fees' }, { key: 'guarantees', label: 'Guarantees' }]
+const TABS = [{ key: 'board', label: 'Board' }, { key: 'jobs', label: 'All paid surveys' }, { key: 'approve', label: 'Quotes to approve' }, { key: 'fees', label: 'Survey fees' }]
 
 // The paid damp surveys: survey, fee, report, quote.
 export default function PaidSurveys() {
@@ -35,7 +34,6 @@ export default function PaidSurveys() {
       {tab === 'jobs' && <AdminJobs title="Paid surveys" />}
       {tab === 'approve' && <AdminJobs title="Paid survey quotes to approve" fixedStatus="quote_pending_approval" />}
       {tab === 'fees' && <SurveyFees />}
-      {tab === 'guarantees' && <Guarantees />}
     </PcScopeProvider>
   )
 }

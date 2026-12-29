@@ -17,7 +17,14 @@ const html = (t) => `<div style="font-family:Arial,Helvetica,sans-serif;color:#1
 // signing secret is required. Idempotent: a job is only released once.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end()
-  const event = req.body
+  let event = req.body
+  // With STRIPE_WEBHOOK_SECRET set, only events signed by Stripe are accepted.
+  if (process.env.STRIPE_WEBHOOK_SECRET) {
+    try {
+      const raw = typeof req.body === 'string' ? req.body : (req.rawBody || JSON.stringify(req.body))
+      event = new Stripe(process.env.STRIPE_SECRET_KEY).webhooks.constructEvent(raw, req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET)
+    } catch (e) { return res.status(400).json({ error: `Bad signature: ${e.message.slice(0, 80)}` }) }
+  }
   if (event?.type !== 'checkout.session.completed') return res.status(200).json({ ignored: true })
 
   const sessionId = event?.data?.object?.id
@@ -66,6 +73,7 @@ export default async function handler(req, res) {
       if (kind === 'balance') {
         await sb.from('jobs').update({ status: 'paid' }).eq('pc_job_id', wj.id).not('status', 'in', '("lost")')
         await sb.from('audit_log').insert({ job_id: wj.id, user_id: null, action: 'works_paid', detail: `Balance received via Stripe (£${amount.toFixed(2)}); works marked paid` })
+        try { const { onWorksPaid } = await import('../lib/worksDone.js'); await onWorksPaid(sb, { surveyJobId: wj.id, via: 'Stripe' }) } catch (e) { console.error('worksDone', e.message) }
       }
       return res.status(200).json({ ok: true, kind })
     }

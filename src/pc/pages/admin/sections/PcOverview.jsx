@@ -4,6 +4,7 @@ import { useStore } from '../../../../data/store'
 import { jobsIn } from '../../../../data/queries'
 import { useDivision } from '../../../../context/DivisionContext'
 import { SectionHeader, useTab } from './Tabs'
+import SurveyorStats from './SurveyorStats'
 
 const TABS = [{ key: 'overview', label: 'Overview' }]
 const gbp = (n) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(n || 0)
@@ -11,7 +12,7 @@ const WON = ['accepted', 'works_booked', 'works_in_progress', 'works_complete', 
 
 // Property Care at a glance: the three sections side by side, plus the assistant.
 export default function PcOverview() {
-  const { jobs = [], quotesByJob = {} } = useOutletContext()
+  const { jobs = [], quotesByJob = {}, profilesById = {}, surveyData = [] } = useOutletContext()
   const s = useStore()
   const { divisionId } = useDivision()
   const works = useMemo(() => jobsIn(s, divisionId).filter((j) => !['paid', 'lost'].includes(j.status)), [s, divisionId])
@@ -38,13 +39,14 @@ export default function PcOverview() {
   return (
     <>
       <SectionHeader title="Property Care" subtitle="Free surveys, paid surveys and remedial works" tabs={tabs} tab={tab} onTab={setTab} />
-      {tab === 'overview' && (
+      {tab === 'overview' && (<>
         <div className="grid gap-4 p-6 lg:grid-cols-3 lg:p-8">
           <Col title="Free surveys" to="/office/surveys/free" rows={[['Booked this week', free.booked], ['Quotes to approve', free.approve], ['Quotes with customers', free.out], ['Won', `${free.won} · ${gbp(free.value)}`]]} />
           <Col title="Paid surveys" to="/office/surveys/paid" rows={[['Booked this week', paid.booked], ['Quotes to approve', paid.approve], ['Quotes with customers', paid.out], ['Won', `${paid.won} · ${gbp(paid.value)}`]]} />
           <Col title="Remedial works" to="/office/surveys/works" rows={[['To plan', w.plan], ['Booked', w.booked], ['On site', w.live], ['Complete, to invoice', w.done], ['Open value ex VAT', gbp(w.value)]]} />
         </div>
-      )}
+        <SurveyorStats jobs={jobs} quotesByJob={quotesByJob} profilesById={profilesById} surveyData={surveyData} />
+      </>)}
     </>
   )
 }

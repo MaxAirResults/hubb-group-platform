@@ -57,6 +57,7 @@ export function Pill({ tone = 'grey', children }) {
     amber: 'bg-amber-500/15 text-amber-300',
     red: 'bg-red-500/15 text-red-300',
     accent: 'accent-soft accent',
+    blue: 'bg-sky-500/15 text-sky-300',
   }[tone]
   return <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${t}`}>{children}</span>
 }

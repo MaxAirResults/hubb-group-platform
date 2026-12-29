@@ -3,14 +3,17 @@
 // number written differently.
 
 export const UNITS = [
-  { value: 'each', label: 'each', short: 'each' },
-  { value: 'm', label: 'per linear metre', short: 'm' },
-  { value: 'm2', label: 'per square metre', short: 'm²' },
-  { value: 'day', label: 'per day', short: 'day' },
-  { value: 'fixed', label: 'fixed price', short: 'fixed' },
-  { value: 'hr', label: 'per hour', short: 'hr' },
-  { value: 'item', label: 'each', short: 'each' },
+  { value: 'each', label: 'each', short: 'each', plural: 'items' },
+  { value: 'room', label: 'per room', short: 'room', plural: 'rooms' },
+  { value: 'm', label: 'per metre', short: 'm', plural: 'metres' },
+  { value: 'm2', label: 'per m²', short: 'm²', plural: 'm²' },
+  { value: 'day', label: 'per day', short: 'day', plural: 'days' },
+  { value: 'week', label: 'per week', short: 'week', plural: 'weeks' },
+  { value: 'hr', label: 'per hour', short: 'hr', plural: 'hours' },
+  { value: 'fixed', label: 'fixed price', short: 'fixed', plural: '' },
+  { value: 'item', label: 'each', short: 'each', plural: 'items' },
 ]
+export const unitPlural = (u) => UNITS.find((x) => x.value === u)?.plural ?? u
 export const unitLabel = (u) => UNITS.find((x) => x.value === u)?.label || u || ''
 export const unitShort = (u) => UNITS.find((x) => x.value === u)?.short || u || ''
 
@@ -25,24 +28,56 @@ export const fromPence = (p) => (Number(p) || 0) / 100
 export const gbp = (pounds) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(pounds) || 0)
 export const gbpP = (pence) => gbp(fromPence(pence))
 
-// A line never totals less than its minimum charge.
+// The sheet's maths: PRICE covers covers_qty, then EACH EXTRA per unit over.
+// Plain items: quantity × price, never less than the minimum charge.
 export function lineTotalPence(line) {
   const qty = Number(line.quantity) || 0
+  if (line.covers_qty != null && line.covers_qty !== '') {
+    const over = Math.max(0, qty - Number(line.covers_qty))
+    return toPence(line.unit_price) + Math.round(over * toPence(line.extra_price))
+  }
   const raw = Math.round(qty * toPence(line.unit_price))
   return Math.max(raw, toPence(line.min_charge))
 }
+export const incVat = (ex, rate = 20) => Math.round((Number(ex) || 0) * (100 + Number(rate)) ) / 100
+export const gbpInc = (ex, rate = 20) => gbp(incVat(ex, rate))
+// How the sheet describes an item: "£1,314 · covers first room · then £654 per room"
+export function sheetPrice(item) {
+  if (item.unit_price == null) return { price: item.sheet_note && /call/i.test(item.sheet_note) ? 'Call office' : item.sheet_note && /cost/i.test(item.sheet_note) ? 'At cost' : 'No price yet', covers: '', extra: '' }
+  const price = gbpInc(item.unit_price, item.vat_rate)
+  if (item.covers_qty != null) {
+    const covers = Number(item.covers_qty) === 1 && item.unit === 'room' ? 'First room' : Number(item.covers_qty) === 1 && item.unit === 'hr' ? 'First hour' : `Up to ${Number(item.covers_qty)} ${unitPlural(item.unit)}`
+    return { price, covers, extra: item.extra_price != null ? `${gbpInc(item.extra_price, item.vat_rate)} per ${unitShort(item.unit)}` : '' }
+  }
+  if (item.unit === 'fixed') return { price, covers: 'Fixed price', extra: '' }
+  return { price: `${price} ${unitLabel(item.unit)}`, covers: item.min_charge ? `min ${gbpInc(item.min_charge, item.vat_rate)}` : '', extra: '' }
+}
+// What a line comes to, in words, inc VAT
+export function lineMaths(line) {
+  const qty = Number(line.quantity) || 0
+  if (line.covers_qty != null && line.covers_qty !== '') {
+    const over = Math.max(0, qty - Number(line.covers_qty))
+    return `${gbpInc(line.unit_price, line.vat_rate)} covers ${Number(line.covers_qty)} ${unitPlural(line.unit)}${over ? ` + ${over} extra × ${gbpInc(line.extra_price, line.vat_rate)}` : ''}`
+  }
+  if (line.unit === 'fixed') return `${gbpInc(line.unit_price, line.vat_rate)} fixed`
+  return `${qty} ${unitPlural(line.unit)} × ${gbpInc(line.unit_price, line.vat_rate)}${line.min_charge ? ` (min ${gbpInc(line.min_charge, line.vat_rate)})` : ''}`
+}
 
 // VAT per line, rounded half up to the penny, then summed - matches the database.
-export function totalsPence(lines, depositPct = 20) {
-  let subtotal = 0, vat = 0
+// Totals in pence. discountPence comes off the lines total; VAT follows the net figure.
+export function totalsPence(lines, depositPct = 20, discountPence = 0) {
+  let gross = 0, vatGross = 0
   for (const l of lines) {
     const lt = lineTotalPence(l)
-    subtotal += lt
-    vat += Math.round((lt * (Number(l.vat_rate ?? 20))) / 100)
+    gross += lt
+    vatGross += Math.round((lt * (Number(l.vat_rate ?? 20))) / 100)
   }
+  const discount = Math.min(Math.max(0, Math.round(discountPence || 0)), gross)
+  const subtotal = gross - discount
+  const vat = gross > 0 ? Math.round(vatGross * subtotal / gross) : 0
   const total = subtotal + vat
   const deposit = Math.round((total * (Number(depositPct) || 0)) / 100)
-  return { subtotal, vat, total, deposit, balance: total - deposit }
+  return { gross, discount, subtotal, vat, total, deposit, balance: total - deposit }
 }
 
 export const QUOTE_STATUS = {
@@ -96,7 +131,7 @@ export async function flushOps(supabase) {
 export const isNetworkError = (e) => /fetch|network|offline|load failed/i.test(e?.message || '')
 
 // CSV for the price list (import + export). Columns match docs/price-list/README.md.
-export const CSV_COLUMNS = ['category', 'code', 'name', 'description', 'unit', 'price_ex_vat', 'vat_rate', 'minimum_charge', 'included', 'not_included', 'guarantee', 'cost_price', 'notes', 'active']
+export const CSV_COLUMNS = ['category', 'code', 'name', 'description', 'unit', 'price_ex_vat', 'covers_qty', 'extra_ex_vat', 'vat_rate', 'minimum_charge', 'lowest_price_ex_vat', 'lowest_extra_ex_vat', 'included', 'not_included', 'guarantee', 'cost_price', 'notes', 'active']
 export function parseCsv(text) {
   const rows = []; let row = [], cell = '', q = false
   const s = text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n') // Excel adds a byte-order mark
@@ -117,6 +152,6 @@ export function toCsv(rows) {
   const esc = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
   return [CSV_COLUMNS.join(','), ...rows.map((r) => CSV_COLUMNS.map((c) => esc(r[c])).join(','))].join('\n')
 }
-const UNIT_IN = { each: 'each', item: 'each', 'linear metre': 'm', 'linear meter': 'm', m: 'm', lm: 'm', 'square metre': 'm2', 'square meter': 'm2', m2: 'm2', 'm²': 'm2', sqm: 'm2', day: 'day', fixed: 'fixed', hr: 'hr', hour: 'hr' }
+const UNIT_IN = { each: 'each', item: 'each', room: 'room', 'per room': 'room', 'linear metre': 'm', 'linear meter': 'm', metre: 'm', m: 'm', lm: 'm', 'square metre': 'm2', 'square meter': 'm2', m2: 'm2', 'm²': 'm2', sqm: 'm2', day: 'day', week: 'week', fixed: 'fixed', 'fixed price': 'fixed', hr: 'hr', hour: 'hr' }
 export const unitIn = (u) => UNIT_IN[String(u || '').trim().toLowerCase()] || null
 export const slugify = (s) => String(s || '').trim().toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')

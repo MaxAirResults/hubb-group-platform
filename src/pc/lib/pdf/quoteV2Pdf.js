@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { C, M, PW, CW, fmtDate, formatGBP, drawHeader, sectionHeading, finalizeFooter } from './pdfCommon.js'
-import { GROUPS, lineTotalPence, totalsPence, fromPence, unitShort } from '../pricelist.js'
+import { GROUPS, lineTotalPence, totalsPence, fromPence, unitShort, unitPlural } from '../pricelist.js'
 
 // Customer-facing quotation from the on-site generator. Two sections (fixes
 // the cause / making good), totals with the deposit, what's included and
@@ -12,7 +12,7 @@ export function generateQuoteV2Pdf({ job, quote, lines: rawLines, surveyorName, 
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const issued = quote.created_at ? new Date(quote.created_at) : new Date()
   const validUntil = quote.valid_until || new Date(Date.now() + (quote.valid_days || 30) * 86400000).toISOString().slice(0, 10)
-  const t = totalsPence(lines, quote.deposit_pct ?? settings?.deposit_pct ?? 20)
+  const t = totalsPence(lines, quote.deposit_pct ?? settings?.deposit_pct ?? 20, Math.round((Number(quote.discount_ex_vat) || 0) * 100))
 
   let y = drawHeader(doc, { title: 'QUOTATION', details: [quote.quote_number, `Date: ${fmtDate(issued)}`, `Valid until: ${fmtDate(validUntil)}`] })
 
@@ -43,9 +43,9 @@ export function generateQuoteV2Pdf({ job, quote, lines: rawLines, surveyorName, 
       head: [['Work', 'Qty', 'Unit', 'Price', 'Total']],
       body: rows.map((l) => [
         { content: [l.description, l.specification, l.location ? `Location: ${l.location}` : null, l.note].filter(Boolean).join('\n'), styles: { fontStyle: 'normal' } },
-        String(Number(l.quantity) || 1).replace(/\.0+$/, ''),
-        unitShort(l.unit),
-        l.office_to_price ? 'TBC' : formatGBP(l.unit_price),
+        l.unit === 'fixed' ? '1' : String(Number(l.quantity) || 1).replace(/\.0+$/, ''),
+        l.unit === 'fixed' ? 'fixed' : unitShort(l.unit),
+        l.office_to_price ? 'TBC' : l.covers_qty != null ? `${formatGBP(l.unit_price)} to ${Number(l.covers_qty)} ${unitPlural(l.unit)}${Math.max(0, (Number(l.quantity) || 0) - Number(l.covers_qty)) ? ` + ${formatGBP(l.extra_price)}/${unitShort(l.unit)}` : ''}` : formatGBP(l.unit_price),
         l.office_to_price ? 'TBC' : formatGBP(fromPence(lineTotalPence(l))),
       ]),
       didParseCell: (d) => { if (d.section === 'body' && d.column.index === 0) { const [first, ...rest] = String(d.cell.raw.content || '').split('\n'); d.cell.text = [first, ...rest]; } },
@@ -65,6 +65,7 @@ export function generateQuoteV2Pdf({ job, quote, lines: rawLines, surveyorName, 
     doc.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(10).setTextColor(...C.black)
     doc.text(label, boxX, y); doc.text(val, PW - M, y, { align: 'right' }); y += 6
   }
+  if (t.discount) { row('Works total (ex VAT):', formatGBP(fromPence(t.gross))); row('Discount:', '-' + formatGBP(fromPence(t.discount))) }
   row('Subtotal (ex VAT):', formatGBP(fromPence(t.subtotal)))
   row('VAT:', formatGBP(fromPence(t.vat)))
   y += 1

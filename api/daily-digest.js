@@ -15,6 +15,8 @@ export default async function handler(req, res) {
   const now = new Date(), today = now.toISOString().slice(0, 10)
   const since = new Date(now.getTime() - 24 * 3600000).toISOString()
   const inDays = (n) => new Date(now.getTime() + n * 86400000).toISOString().slice(0, 10)
+  let reminders = null
+  try { const { sendWorksReminders } = await import('./_pc/lib/worksDone.js'); reminders = await sendWorksReminders(sb) } catch (e) { console.error('works reminders', e.message); reminders = { error: e.message } }
   const { data: divisions } = await sb.from('divisions').select('id, name, slug').eq('active', true)
   const { data: owners } = await sb.from('profiles').select('email').eq('is_group_owner', true).neq('active', false)
   const { data: admins } = await sb.from('division_members').select('division_id, profiles(email, active)').eq('role', 'admin')
@@ -88,5 +90,5 @@ export default async function handler(req, res) {
     await sb.from('messages').insert({ division_id: o.division.id, channel: 'email', template: 'digest', by_label: 'System', status: 'queued', to_addr: owner.email, subject: `[HUBB app] ${o.division.name} - needs a look`, body: o.text })
     queued++
   }
-  return res.status(200).json({ ok: true, queued, divisions: out.length })
+  return res.status(200).json({ ok: true, queued, divisions: out.length, reminders })
 }

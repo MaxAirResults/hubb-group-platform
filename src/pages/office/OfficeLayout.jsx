@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useDivision } from '../../context/DivisionContext'
 import Logo from '../../components/Logo'
 import DivisionSwitcher from '../../components/DivisionSwitcher'
-import { ClockIcon, TagIcon, GridIcon, BoltIcon, ListIcon, CalendarIcon, PoundIcon, UsersIcon, PlugIcon, LayersIcon, MenuIcon, FileIcon, PersonIcon, GearIcon, SparkIcon } from '../../components/icons'
+import { ClockIcon, TagIcon, GridIcon, BoltIcon, ListIcon, CalendarIcon, PoundIcon, UsersIcon, PlugIcon, LayersIcon, MenuIcon, FileIcon, PersonIcon, GearIcon, SparkIcon , PhoneIcon} from '../../components/icons'
 import NotificationBell from '../../components/NotificationBell'
 import AssistantDrawer from '../../components/AssistantDrawer'
 import { isWorks } from '../../lib/status'
@@ -37,6 +37,7 @@ const PC_NAV = [
   { to: '/office/todo', label: 'To do', icon: ClockIcon, badge: 'todo' },
   { to: '/office/surveys/free', label: 'Free surveys', icon: SparkIcon },
   { to: '/office/surveys/paid', label: 'Paid surveys', icon: FileIcon },
+  { to: '/office/surveys/close', label: 'Quotes to close', icon: PhoneIcon },
   { to: '/office/surveys/works', label: 'Remedial works', icon: BoltIcon },
   { to: '/office/customers', label: 'Customers', icon: PersonIcon },
   { to: '/office/surveys/calendar', label: 'Calendar', icon: CalendarIcon },

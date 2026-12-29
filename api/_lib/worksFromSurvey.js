@@ -19,9 +19,12 @@ export async function worksFromSurvey(sb, surveyJobId, quoteId) {
     group: l.group_key || 'cause',
   }))
   const value = Math.round((lines || []).filter((l) => !l.is_ibg && !l.is_survey_credit)
-    .reduce((t, l) => t + (Number(l.line_total ?? (Number(l.quantity) || 1) * (Number(l.unit_price) || 0)) || 0), 0) * 100) / 100 - (Number(order?.discount) || 0)
+    .reduce((t, l) => t + (Number(l.line_total ?? (Number(l.quantity) || 1) * (Number(l.unit_price) || 0)) || 0), 0) * 100) / 100 - (Number(order?.discount) || 0) - (Number(q?.discount_ex_vat) || 0)
 
-  const { data: existing } = await sb.from('jobs').select('id, status').eq('pc_job_id', surveyJobId).maybeSingle()
+  // One works job per accepted quote: reuse the open one for this survey, but a quote accepted after
+  // the earlier works were finished (phase two, extra rooms) gets its own job.
+  const { data: existingAll } = await sb.from('jobs').select('id, status, pc_quote_number').eq('pc_job_id', surveyJobId).order('created_at', { ascending: false })
+  const existing = (existingAll || []).find((j) => j.pc_quote_number === q.quote_number) || (existingAll || []).find((j) => !['paid', 'works_complete', 'lost', 'cancelled'].includes(j.status)) || null
   if (existing) {
     await sb.from('jobs').update({ scope, works_value: value, pc_quote_number: q.quote_number, ...(order?.est_start ? { scheduled_date: order.est_start } : {}), ...(order?.est_days ? { works_days: order.est_days } : {}) }).eq('id', existing.id)
     await sb.from('survey_jobs').update({ group_job_id: existing.id }).eq('id', surveyJobId)

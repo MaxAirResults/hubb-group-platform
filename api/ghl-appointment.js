@@ -30,9 +30,9 @@ export default async function handler(req, res) {
       // invoice later goes through GHL Invoicing. The contact id is saved
       // before the appointment exists, so the webhook links rather than
       // duplicates when GHL calls back.
-      if (job.ghl_contact_id) return res.status(200).json({ ok: false, skipped: 'Already in GHL' })
+      if (job.ghl_contact_id && job.ghl_appointment_id) return res.status(200).json({ ok: false, skipped: 'Already in GHL' })
       const [firstName, ...rest] = String(job.customer_name || 'Customer').trim().split(' ')
-      const c = await ghl.upsertContact({ firstName, lastName: rest.join(' ') || undefined, name: job.customer_name, ...(job.customer_phone ? { phone: job.customer_phone } : {}), ...(job.customer_email ? { email: job.customer_email } : {}),
+      const c = job.ghl_contact_id ? { contact: { id: job.ghl_contact_id } } : await ghl.upsertContact({ firstName, lastName: rest.join(' ') || undefined, name: job.customer_name, ...(job.customer_phone ? { phone: job.customer_phone } : {}), ...(job.customer_email ? { email: job.customer_email } : {}),
         address1: job.address || undefined, postalCode: job.postcode || undefined, country: 'GB', source: 'HUBB app', tags: ['hubb-app-booking'] })
       const contactId = c?.contact?.id || c?.id
       if (!contactId) throw new Error('GHL did not return a contact')
@@ -44,6 +44,7 @@ export default async function handler(req, res) {
       if (!calendarId) throw new Error('No GHL calendar configured for this division')
       const startTime = londonISO(date, time || '09:00'), endTime = londonISO(date, time || '09:00', 60)
       const created = await ghl.createAppointment({ calendarId, contactId, startTime, endTime, appointmentStatus: 'confirmed', ignoreDateRange: true, toNotify: true,
+        ...(ghl.config.default_user_id ? { assignedUserId: ghl.config.default_user_id } : {}),
         title: `${job.customer_name} (${job.job_number})`, ...(job.address ? { address: `${job.address}, ${job.postcode}` } : {}) })
       const newId = created?.id || created?.event?.id || created?.appointment?.id || null
       if (newId) await sb.from('jobs').update({ ghl_appointment_id: newId, synced_at: new Date().toISOString() }).eq('id', job.id)

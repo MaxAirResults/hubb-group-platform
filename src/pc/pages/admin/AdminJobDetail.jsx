@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams, useNavigate, useOutletContext } from 'react-router-dom'
+import { useParams, useNavigate, useOutletContext, Link } from 'react-router-dom'
 import JSZip from 'jszip'
 import { supabase } from '../../lib/supabase'
 import { buildEmail } from '../../lib/emailTemplates'
@@ -9,6 +9,7 @@ import { generateReportPdf } from '../../lib/pdf/reportPdf'
 import { generateScopePdf } from '../../lib/pdf/scopePdf'
 import { loadReportPhotos } from '../../lib/pdf/loadReportPhotos'
 import GuaranteePanel from './GuaranteePanel'
+import { customerKey } from '../../../lib/customers'
 import PipelinePanel from './PipelinePanel'
 import EmailComposer from './EmailComposer'
 import { pipelineStage, PIPELINE, PIPELINE_COLOR } from '../../lib/pipeline'
@@ -452,15 +453,10 @@ export default function AdminJobDetail() {
     setBusy(true)
     setError('')
     try {
-      const { error } = await supabase
-        .from('survey_jobs')
-        .update({ assigned_surveyor_id: surveyorId || null })
-        .eq('id', id)
-      if (error) throw error
-      const who = profilesById[surveyorId]?.full_name || 'unassigned'
-      await supabase.from('audit_log').insert({
-        job_id: id, user_id: user.id, action: 'assigned', detail: `Assigned to ${who}`,
-      })
+      const { data: { session } } = await supabase.auth.getSession()
+      const r = await fetch('/api/pc/assign', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ jobId: id, surveyorId: surveyorId || null }) })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || 'Could not assign')
       await load()
       reloadAggregate?.()
     } catch (e) {
@@ -557,12 +553,14 @@ export default function AdminJobDetail() {
 
   return (
     <div className="p-6 lg:p-8">
-      <BackLink onClick={() => navigate('/office/surveys/jobs')} />
+      <BackLink onClick={() => navigate(job.survey_type === 'free' ? '/office/surveys/free?tab=jobs' : '/office/surveys/paid?tab=jobs')} />
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-yellow">{job.job_number}</p>
-          <h1 className="text-2xl font-extrabold text-brand-white">{job.customer_name}</h1>
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-yellow">{job.job_number}
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${job.survey_type === 'free' ? 'bg-brand-yellow text-brand-black' : 'bg-sky-500/30 text-sky-200'}`}>{job.survey_type === 'free' ? 'FREE SURVEY' : job.survey_type === 'advanced' ? 'PAID SURVEY · ADVANCED' : 'PAID SURVEY'}</span>
+          </p>
+          <h1 className="text-2xl font-extrabold text-brand-white"><Link to={`/office/customers/${encodeURIComponent(customerKey(job))}`} className="hover:underline" title="Open the customer">{job.customer_name}</Link></h1>
           <p className="text-white/60">{job.property_address}, {job.property_postcode}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-white/50">Surveyor:</span>
@@ -607,19 +605,17 @@ export default function AdminJobDetail() {
             {PIPELINE.find((s) => s.key === pipelineStage(job))?.label}
           </span>
           <div className="flex gap-2">
-            <button
-              onClick={editSurvey}
-              disabled={busy}
-              className="rounded-lg border border-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-yellow disabled:opacity-40"
-            >
-              Edit survey
-            </button>
-            <button
-              onClick={() => navigate(`/pc/surveyor/job/${id}/quote/${quote?.id || 'new'}`)}
-              className="rounded-lg border border-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-yellow"
-            >
-              Edit quote
-            </button>
+            {job.survey_type === 'free' ? (
+              <>
+                <button onClick={() => navigate(`/pc/surveyor/job/${id}/sheet`)} disabled={busy} className="rounded-lg border border-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-yellow disabled:opacity-40">Survey sheet</button>
+                <button onClick={() => navigate(`/pc/surveyor/job/${id}/quote-v2/${quote?.engine === 'v2' ? quote.id : 'new'}`)} className="rounded-lg border border-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-yellow">{quote ? 'Quote' : 'Build quote'}</button>
+              </>
+            ) : (
+              <>
+                <button onClick={editSurvey} disabled={busy} className="rounded-lg border border-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-yellow disabled:opacity-40">Survey & report</button>
+                <button onClick={() => navigate(quote?.engine === 'v2' ? `/pc/surveyor/job/${id}/quote-v2/${quote.id}` : `/pc/surveyor/job/${id}/quote/${quote?.id || 'new'}`)} className="rounded-lg border border-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-yellow">{quote ? 'Quote' : 'Build quote'}</button>
+              </>
+            )}
             <button
               onClick={() => setTaskOpen(true)}
               className="rounded-lg border border-white/20 px-3 py-1.5 text-sm font-bold text-brand-white"
@@ -632,14 +628,14 @@ export default function AdminJobDetail() {
             >
               ✉️ Email
             </button>
-            <button
+            {job.survey_type !== 'free' && <button
               onClick={() => setFeeSheet(true)}
               disabled={busy}
               className="rounded-lg border border-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-yellow disabled:opacity-40"
               title="Email the customer the report-ready payment request"
             >
-              💷 Request report payment
-            </button>
+              💷 Request survey fee
+            </button>}
           </div>
           {job.survey_unlocked && (
             <span className="text-xs text-white/40">Unlocked for editing</span>
@@ -649,8 +645,8 @@ export default function AdminJobDetail() {
 
       {feeSheet && <SurveyFeeSheet job={job} onSend={requestReportPayment} onClose={() => setFeeSheet(false)} />}
       {taskOpen && pcDivisionId && <TaskModal divisionId={pcDivisionId} preset={{ customer_name: job.customer_name, job_kind: 'survey', job_id: job.id }} onClose={() => setTaskOpen(false)} />}
-      {/* Survey fee status — clear at a glance */}
-      <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${job.survey_fee_paid_at ? 'border-status-approved/40 bg-status-approved/10' : job.report_payment_requested_at ? 'border-brand-yellow/40 bg-brand-yellow/10' : 'border-white/10 bg-white/5'}`}>
+      {/* Survey fee status — clear at a glance (paid surveys only) */}
+      {job.survey_type !== 'free' && <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${job.survey_fee_paid_at ? 'border-status-approved/40 bg-status-approved/10' : job.report_payment_requested_at ? 'border-brand-yellow/40 bg-brand-yellow/10' : 'border-white/10 bg-white/5'}`}>
         <div className="flex items-center gap-2 text-sm font-semibold">
           {job.survey_fee_paid_at ? (
             <span className="text-status-approved">✅ Survey fee PAID — {new Date(job.survey_fee_paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
@@ -665,7 +661,7 @@ export default function AdminJobDetail() {
             Mark as paid
           </button>
         )}
-      </div>
+      </div>}
 
       {error && (
         <p className="mt-4 rounded-lg bg-status-declined/15 px-3 py-2 text-sm font-medium text-status-declined">{error}</p>
@@ -686,8 +682,8 @@ export default function AdminJobDetail() {
         <PipelinePanel job={job} onUpdate={() => { load(); reloadAggregate?.() }} />
       </div>
 
-      {/* Remedial works: schedule an engineer + watch progress */}
-      <WorksAdminPanel job={job} onUpdate={() => { load(); reloadAggregate?.() }} />
+      {/* Remedial works live in the Remedial works section once a quote is won; this legacy panel only shows for jobs that already carry works dates */}
+      {(job.group_job_id || job.works_start_date) && <WorksAdminPanel job={job} onUpdate={() => { load(); reloadAggregate?.() }} />}
 
       {/* Works invoicing (Xero): 20% deposit on acceptance, balance on completion */}
       {showInvoicing && (

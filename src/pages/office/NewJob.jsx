@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useStore, createJob } from '../../data/store'
 import { fieldStaffIn, crewFor, crewLabel } from '../../data/queries'
 import { isWorks } from '../../lib/status'
@@ -17,12 +17,14 @@ export default function NewJob() {
   const { profile } = useAuth()
   const { division } = useDivision()
   const navigate = useNavigate()
+  const prefill = useLocation().state?.prefill || {}
   const works = isWorks(division.slug)
   const staff = works ? crewFor(s, division.id) : fieldStaffIn(s, division.id)
   const [f, setF] = useState({
     customer_name: '', customer_phone: '', customer_email: '', address: '', postcode: '',
     source: 'Phone', priority: 'standard', reported: '',
     assigned_to: '', scheduled_date: works ? '' : todayISO(), scheduled_time: '', works_days: '1',
+    ...prefill,
   })
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }))
   const ok = f.customer_name && f.address && f.postcode && (works || (f.customer_phone && f.scheduled_date))
