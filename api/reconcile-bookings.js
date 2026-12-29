@@ -28,7 +28,8 @@ export default async function handler(req, res) {
     for (const j of (jobs || []).filter((x) => !x.reported && x.ghl_contact_id && x.status === 'booked')) {
       try {
         const cf = Object.fromEntries((((await ghl.contact(j.ghl_contact_id))?.contact?.customFields) || []).map((f) => [f.id, f.value]))
-        const desc = String(cf.ssu6ocPY6EBLTYa48Txf || cf.wWTikughdtuIbxhhBa4J || cf.qZ0PYB2H3C7g86UkZtID || '').trim()
+        const descIds = ghl.config.fields?.description_ids || ['ssu6ocPY6EBLTYa48Txf', 'wWTikughdtuIbxhhBa4J', 'qZ0PYB2H3C7g86UkZtID']
+        const desc = String(descIds.map((id) => cf[id]).find(Boolean) || '').trim()
         if (desc) { changes.push({ kind: 'description', job: j.job_number }); if (!dry) { await sb.from('jobs').update({ reported: desc, updated_at: new Date().toISOString() }).eq('id', j.id); await logActivity(j.id, d.id, 'GHL', 'Job description picked up from the GHL contact') } }
       } catch { /* next hour */ }
     }

@@ -69,7 +69,7 @@ function AddDivision({ onClose, onAdded }) {
   const [f, setF] = useState({ name: '', legal_entity: 'HUBB Group Maintenance Ltd', accent: SWATCHES[0], field_label: 'Engineer', job_prefix: '' })
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   const ok = f.name && f.legal_entity && f.job_prefix
-  const save = () => { const d = addDivision(f); onAdded(d); onClose() }
+  const save = async () => { const d = await addDivision(f); onAdded(d); onClose() }
   return (
     <Modal open title="New division" onClose={onClose}
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={!ok} onClick={save}>Create</Button></>}>

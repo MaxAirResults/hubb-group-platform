@@ -28,6 +28,7 @@ export const PIPELINES = {
     { key: 'invoiced', label: 'Awaiting payment', tone: 'teal', open: true },
     { key: 'paid', label: 'Paid', tone: 'green' },
     { key: 'report_sent', label: 'Report sent', tone: 'green', terminal: true },
+    { key: 'closed', label: 'Closed', tone: 'grey', terminal: true },   // done outside the app (invoiced in GHL), no-show, booked in error
     { key: 'cancelled', label: 'Cancelled', tone: 'red', terminal: true },
   ],
   // Property Care: the WORKS. Surveys and quotes live in the survey app; a job

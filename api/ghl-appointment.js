@@ -37,7 +37,7 @@ export default async function handler(req, res) {
       const contactId = c?.contact?.id || c?.id
       if (!contactId) throw new Error('GHL did not return a contact')
       await sb.from('jobs').update({ ghl_contact_id: contactId, synced_at: new Date().toISOString() }).eq('id', job.id)
-      if (job.reported) { try { await ghl.setFields(contactId, [{ id: 'ssu6ocPY6EBLTYa48Txf', value: job.reported }]) } catch (e) { console.warn('job description field', e.message) } }
+      if (job.reported) { try { await ghl.setFields(contactId, [{ id: (ghl.config.fields?.job_description || 'ssu6ocPY6EBLTYa48Txf'), value: job.reported }]) } catch (e) { console.warn('job description field', e.message) } }
       const cals = ghl.config.calendars || []
       const mine = job.assigned_to ? cals.find((x) => x.profile_id === job.assigned_to) : null
       const calendarId = mine?.id || cals.find((x) => x.booked)?.id || cals[0]?.id

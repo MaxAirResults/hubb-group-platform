@@ -38,7 +38,8 @@ export default async function handler(req, res) {
       const c = (await ghl.contact(contactId))?.contact || {}
       contactFields = c
       const cf = Object.fromEntries((c.customFields || []).map((f) => [f.id, f.value]))
-      const desc = cf.ssu6ocPY6EBLTYa48Txf || cf.wWTikughdtuIbxhhBa4J || cf.qZ0PYB2H3C7g86UkZtID || ''
+      const descIds = ghl.config.fields?.description_ids || ['ssu6ocPY6EBLTYa48Txf', 'wWTikughdtuIbxhhBa4J', 'qZ0PYB2H3C7g86UkZtID']
+      const desc = descIds.map((id) => cf[id]).find(Boolean) || ''
       if (desc && !reported) reported = String(desc).trim()
       else if (desc && reported && !reported.includes(String(desc).trim())) reported = `${String(desc).trim()}\n\n${reported}`
     } catch (e) { console.warn('contact lookup failed', e.message) }

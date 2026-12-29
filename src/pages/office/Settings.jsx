@@ -1,4 +1,5 @@
 import { useStore, setCompany, setTemplate } from '../../data/store'
+import PushCard from '../../components/PushCard'
 import { useDivision } from '../../context/DivisionContext'
 import { Card, PageHeader, Empty, Pill } from '../../components/ui'
 import { Field, TextInput, TextArea } from '../../components/form'
@@ -38,6 +39,7 @@ export default function Settings({ templatesOnly = false }) {
             <Field label="VAT number"><TextInput {...C('vat_no')} /></Field>
           </div>
           <Field label="Bank details (on the invoice)"><TextInput {...C('bank')} /></Field>
+          <label className="mt-2 flex items-center gap-3 text-sm text-white/80"><input type="checkbox" defaultChecked={co.engineer_alerts === true} onChange={(e) => setCompany(d.id, { engineer_alerts: e.target.checked })} className="h-4 w-4 accent-[var(--accent)]" /><span>Email engineers when a job is assigned, moved or cancelled<span className="block text-[11px] text-white/40">Off means the office tells them. On means the app emails them each time.</span></span></label>
           <Field label="Payment terms (on the invoice)"><TextArea rows={2} {...C('payment_terms')} /></Field>
         </Card>
         )}

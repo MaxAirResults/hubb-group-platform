@@ -43,8 +43,7 @@ export default function Dashboard() {
           <>
             {!isLive && (
               <Button variant="ghost" onClick={() => simulateGhlBooking(division.id)} title="Demo: what the GHL webhook will deliver">
-                <BoltIcon width="16" height="16" />
-      {!isAll && isWorks(division?.slug) && <SurveysSnapshot />} Simulate a GHL booking
+                <BoltIcon width="16" height="16" /> Simulate a GHL booking
               </Button>
             )}
             <Link to="/office/jobs/new" className="accent-bg inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-black hover:brightness-110">

@@ -63,3 +63,6 @@ export const resetStore = () => (impl.reset ? impl.reset() : undefined)
 
 export const startRealtime = (...a) => (impl.startRealtime ? impl.startRealtime(...a) : null)
 export const stopRealtime = (...a) => (impl.stopRealtime ? impl.stopRealtime(...a) : null)
+
+export const closeJob = (...a) => impl.closeJob(...a)
+export const CLOSE_REASONS = impl.CLOSE_REASONS || []

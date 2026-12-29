@@ -6,6 +6,7 @@ import { useDivision } from '../../context/DivisionContext'
 import { todayISO, monthStart, monthEnd, fmtMonth, fmtLong, payCutoff, payRunDate } from '../../lib/dates'
 import { formatGBP } from '../../lib/money'
 import { Card, Button, Pill } from '../../components/ui'
+import PushCard from '../../components/PushCard'
 
 export default function Profile() {
   const s = useStore()
@@ -26,6 +27,7 @@ export default function Profile() {
         <p className="text-sm capitalize text-white/45">{role} · {division.name}</p>
       </div>
 
+      <PushCard />
       <Card className="mb-3 p-4">
         <div className="mb-2 flex items-center justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-white/35">{fmtMonth(month)} · paid {fmtLong(payRunDate(month))}</p>

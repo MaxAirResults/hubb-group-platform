@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { useStore, setStage, deleteJob, setReported, raiseInvoice, markPaid, deleteTimeEntry, deleteMaterial, sendTemplate, setInvoiceEachDay } from '../../data/store'
+import { useStore, closeJob, CLOSE_REASONS, setStage, deleteJob, setReported, raiseInvoice, markPaid, deleteTimeEntry, deleteMaterial, sendTemplate, setInvoiceEachDay } from '../../data/store'
 import { jobById, divisionById, personById, reportFor, invoicesFor, invoiceTotals, activityFor, integrationsIn, timeEntriesFor, materialsFor, jobCosts, materialSell, messagesFor, photosFor, visitsFor, invoiceOfVisit, isContinuing, payItemsFor } from '../../data/queries'
 import { useAuth } from '../../context/AuthContext'
 import { boardStages, isInvoiceable } from '../../lib/status'
@@ -31,6 +31,7 @@ export default function JobDetail() {
   const [tab, setTab] = useState('overview')
   const [dispatch, setDispatch] = useState(false)
   const [taskOpen, setTaskOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
 
   if (!job) return <Card><Empty>That job doesn't exist. <Link to="/office/jobs" className="accent">All jobs</Link></Empty></Card>
 
@@ -61,7 +62,7 @@ export default function JobDetail() {
   if (works && !terminal && job.assigned_to) actions.push(<Button key="re" variant="ghost" onClick={() => setDispatch(true)}>Change crew or dates</Button>)
   if (!works && job.status === 'booked' && !job.assigned_to) actions.push(<Button key="assign" onClick={() => setDispatch(true)}>Assign an engineer</Button>)
   if (!works && ['booked', 'on_site'].includes(job.status) && job.assigned_to) actions.push(<Button key="re" variant="ghost" onClick={() => setDispatch(true)}>{job.status === 'on_site' ? 'Second engineer / move' : 'Reassign or move'}</Button>)
-  if (isInvoiceable(division.slug, job.status)) actions.push(<Button key="inv" onClick={() => { raiseInvoice(job.id, profile.id); setTab('invoice') }}>Raise invoice</Button>)
+  if (!works && ['booked', 'on_site'].includes(job.status)) actions.push(<Button key="close" variant="ghost" onClick={() => setClosing(true)}>Close job…</Button>)
   if (raised.length === 1) actions.push(<Button key="paid" onClick={() => markPaid(raised[0].id, profile.id, 'manual')} title="Bank transfer or card machine received">Mark {raised[0].number} as paid</Button>)
   if (raised.length > 1) actions.push(<Button key="paid" onClick={() => setTab('invoice')}>{raised.length} invoices unpaid</Button>)
   const isAdmin = profile?.is_group_owner || s.members.some((m) => m.profile_id === profile?.id && m.division_id === division.id && m.role === 'admin')
@@ -80,6 +81,7 @@ export default function JobDetail() {
         actions={actions}
       />
       {taskOpen && <TaskModal divisionId={division.id} preset={{ customer_name: job.customer_name, job_kind: 'works', job_id: job.id }} onClose={() => setTaskOpen(false)} />}
+      {closing && <CloseJobModal job={job} onClose={() => setClosing(false)} onDone={async (reason, note) => { await closeJob(job.id, reason, profile.id, note); setClosing(false) }} />}
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <Pill tone="accent">{division.name}</Pill>
@@ -160,7 +162,7 @@ function Overview({ job, who, division, visits, isAdmin, onReschedule, works }) 
           {job.ghl_appointment_id ? (
             <p className="mt-1 text-xs text-white/60">
               Synced from the {division.name} sub-account {fmtWhen(job.synced_at).toLowerCase()} · contact <span className="font-mono text-white/80">{job.ghl_contact_id}</span> · appointment <span className="font-mono text-white/80">{job.ghl_appointment_id}</span>.
-              Stage changes here mirror back to the GHL opportunity.
+              Stage changes here update the job in the app; GHL keeps the booking and the invoice.
             </p>
           ) : (
             <p className="mt-1 text-xs text-white/60">Keyed in by hand - not linked to a GHL contact yet.</p>
@@ -335,9 +337,7 @@ function Report({ job, report, division, visits, by }) {
           report.sent_at
             ? <p className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">Emailed to {report.sent_to || job.customer_email} {fmtWhen(report.sent_at).toLowerCase()} - automatically, on payment.</p>
             : <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Held. Emails itself to {job.customer_email || 'the customer'} the moment they pay. The engineer's pay releases at the same time.</p>
-        ) : (
-          <Button className="mt-2 w-full">Send to customer</Button>
-        )}
+        ) : null}
         <p className="mt-3 text-[11px] text-white/35">Signed off by {by?.full_name || 'the engineer'}</p>
       </Card>
     </div>
@@ -635,5 +635,29 @@ function Reported({ job, byId }) {
         <p className="text-sm leading-relaxed text-white/70 whitespace-pre-line">{job.reported || <span className="text-white/35">Nothing yet - the GHL contact's Job Description was empty when it was booked.</span>}</p>
       )}
     </>
+  )
+}
+
+
+// Close a booking that will never get a job sheet. Picks a reason so the activity log says why.
+function CloseJobModal({ job, onClose, onDone }) {
+  const [reason, setReason] = useState('done_ghl')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-2xl bg-neutral-900 p-5 text-white" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-lg font-extrabold">Close {job.job_number}</h3>
+        <p className="mt-1 text-xs text-white/50">{job.customer_name}. The job leaves the live board and the morning digest. Nothing is sent to the customer.</p>
+        <div className="mt-3 space-y-1.5">
+          {CLOSE_REASONS.map(([k, label]) => <label key={k} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ${reason === k ? 'border-brand-yellow bg-white/5' : 'border-white/10'}`}><input type="radio" name="close" checked={reason === k} onChange={() => setReason(k)} className="accent-brand-yellow" />{label}</label>)}
+        </div>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" className="mt-3 w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-sm outline-none focus:border-brand-yellow" />
+        <div className="mt-4 flex gap-2">
+          <button onClick={onClose} className="flex-1 rounded-xl border border-white/15 py-2.5 text-sm font-semibold">Cancel</button>
+          <button disabled={busy} onClick={async () => { setBusy(true); await onDone(reason, note); setBusy(false) }} className="flex-1 rounded-xl bg-brand-yellow py-2.5 text-sm font-bold text-brand-black disabled:opacity-50">{busy ? 'Closing…' : 'Close job'}</button>
+        </div>
+      </div>
+    </div>
   )
 }

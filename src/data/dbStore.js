@@ -194,6 +194,20 @@ export const setReported = (id, reported, byId) => after(async () => {
   fail('job', (await supabase.from('jobs').update({ reported, updated_at: now() }).eq('id', id)).error)
   await log(id, j.division_id, byId, 'Job description updated')
 })
+// The office closes a job that will never get a job sheet: done and invoiced in GHL, a no-show,
+// booked in error, or cancelled. Nothing else fires; it just leaves the live boards and the digest.
+export const CLOSE_REASONS = [
+  ['done_ghl', 'Completed - invoiced in GHL', 'closed'],
+  ['no_show', 'No show / no access', 'closed'],
+  ['error', 'Booked in error / duplicate', 'closed'],
+  ['customer_cancelled', 'Cancelled by the customer', 'cancelled'],
+]
+export const closeJob = (id, reason, byId, note) => after(async () => {
+  const j = state.jobs.find((x) => x.id === id); if (!j) return
+  const r = CLOSE_REASONS.find((x) => x[0] === reason) || CLOSE_REASONS[0]
+  fail('job', (await supabase.from('jobs').update({ status: r[2], return_requested: false, updated_at: now() }).eq('id', id)).error)
+  await log(id, j.division_id, byId, `Closed: ${r[1]}${note ? ` - ${note}` : ''}`)
+})
 export const setStage = (id, status, byId, note) => after(async () => {
   const j = state.jobs.find((x) => x.id === id); if (!j) return
   fail('job', (await supabase.from('jobs').update({ status, updated_at: now() }).eq('id', id)).error)
@@ -517,7 +531,7 @@ export const submitSheet = (job_id, sheet, byId) => after(async () => {
     const priorInv = state.invoices.find((i) => i.job_id === job_id && i.status !== 'paid' && i.status !== 'void' && (invVisit ? i.visit_id === invVisit : !i.visit_id))
     number = priorInv?.number || (auto ? await nextNumber(d.id, 'invoice') : null)
     totals = invoiceTotals({ lines }, d.vat_rate)
-    const inv = { job_id, division_id: d.id, visit_id: invVisit, notes, number, status: auto ? 'raised' : 'draft', auto, lines, subtotal: totals.subtotal, vat: totals.vat, total: totals.total, raised_at: auto ? now() : null, payment_link: auto ? `/pay/${number}` : null }
+    const inv = { job_id, division_id: d.id, visit_id: invVisit, notes, number, status: auto ? 'raised' : 'draft', auto, lines, subtotal: totals.subtotal, vat: totals.vat, total: totals.total, raised_at: auto ? now() : null, payment_link: null }
     inv_id = priorInv?.id
     if (priorInv) fail('invoice', (await supabase.from('invoices').update(inv).eq('id', priorInv.id)).error)
     else { const { data, error } = await supabase.from('invoices').insert(inv).select('id').single(); fail('invoice', error); inv_id = data.id }
@@ -532,7 +546,7 @@ export const submitSheet = (job_id, sheet, byId) => after(async () => {
   if (pastDay) {
     await log(job_id, d.id, byId, `${dayWord} amended - ${detail}`)
   } else if (complete) {
-    fail('job', (await supabase.from('jobs').update({ status: auto ? 'invoiced' : 'surveyed', return_requested: false, return_date: null, return_time: null, updated_at: now() }).eq('id', job_id)).error)
+    fail('job', (await supabase.from('jobs').update({ status: auto ? 'invoiced' : 'works_complete', return_requested: false, return_date: null, return_time: null, updated_at: now() }).eq('id', job_id)).error)
     await log(job_id, d.id, byId, `${dayWord} submitted - ${detail}${multiDay ? ' - job complete' : ''}`)
   } else {
     // a return is a request: the job comes off the schedule until the office books it

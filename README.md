@@ -3,9 +3,9 @@
 One operations app for every HUBB division. GHL stays the sales pipeline; this
 runs everything after the sale: jobs, dispatch, field reports, invoicing.
 
-**Status: working prototype, no backend.** Every screen is real and every
-action does something — a job can be raised, booked, attended, reported and
-invoiced end to end. State lives in the browser (localStorage) until Supabase
+**Status: live.** Supabase database (RLS everywhere), Vercel serverless functions, GHL / Stripe / Xero integrations.
+See docs/launch-readiness.md for the current state and the launch plan. A job can be raised, booked, attended, reported and
+invoiced end to end. (Historical note: the first prototype kept state in the browser until Supabase
 is wired in. "Reset demo data" on the sign-in screen puts it back.
 
 ```bash
