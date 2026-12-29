@@ -10,6 +10,8 @@ import JobDetail from './pages/surveyor/JobDetail'
 import SurveyForm from './pages/surveyor/survey/SurveyForm'
 import QuoteBuilder from './pages/surveyor/quote/QuoteBuilder'
 import QuoteV2 from './pages/surveyor/quote/QuoteV2'
+import OrderForm from './pages/surveyor/quote/OrderForm'
+import FreeSurveySheet from './pages/surveyor/survey/FreeSurveySheet'
 import EngineerLayout from './pages/engineer/EngineerLayout'
 import EngineerToday from './pages/engineer/EngineerToday'
 import EngineerJobs from './pages/engineer/EngineerJobs'
@@ -39,6 +41,8 @@ export default function PcRoutes() {
           {/* The on-site generator: surveyors build it, the database keeps the prices honest. */}
           <Route path="surveyor/job/:id/quote-v2" element={<ProtectedRoute allow={['surveyor', ...STAFF]}><QuoteV2 /></ProtectedRoute>} />
           <Route path="surveyor/job/:id/quote-v2/:quoteId" element={<ProtectedRoute allow={['surveyor', ...STAFF]}><QuoteV2 /></ProtectedRoute>} />
+          <Route path="surveyor/job/:id/sheet" element={<ProtectedRoute allow={['surveyor', ...STAFF]}><FreeSurveySheet /></ProtectedRoute>} />
+          <Route path="surveyor/job/:id/order/:quoteId" element={<ProtectedRoute allow={['surveyor', ...STAFF]}><OrderForm /></ProtectedRoute>} />
 
           <Route path="engineer" element={<ProtectedRoute allow={['engineer']}><EngineerLayout /></ProtectedRoute>}>
             <Route index element={<EngineerToday />} />

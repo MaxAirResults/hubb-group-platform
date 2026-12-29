@@ -286,7 +286,7 @@ export default function QuoteV2() {
           <Review job={job} quote={quote} lines={lines} totals={totals} depositPct={depositPct} status={status} isStaff={isStaff} locked={locked}
             needsApproval={needsApproval} approved={approved} awaiting={awaiting} toPrice={toPrice} canSend={canSend} busy={busy} catName={catName}
             onEditLine={(lid) => setSheet(lid)} onEditCustomer={() => setEditCustomer(true)} onPdf={buildPdf} onSubmit={submit} onSend={() => setSendSheet(true)}
-            onRespond={respond} onApprove={approve} onAddMore={() => setTab('items')} />
+            onRespond={respond} onApprove={approve} onAddMore={() => setTab('items')} onOrder={() => navigate(`/pc/surveyor/job/${id}/order/${quote.id}`)} />
         )}
       </main>
 
@@ -313,7 +313,7 @@ export default function QuoteV2() {
   )
 }
 
-function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked, needsApproval, approved, awaiting, toPrice, canSend, busy, onEditLine, onEditCustomer, onPdf, onSubmit, onSend, onRespond, onApprove, onAddMore }) {
+function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked, needsApproval, approved, awaiting, toPrice, canSend, busy, onOrder, onEditLine, onEditCustomer, onPdf, onSubmit, onSend, onRespond, onApprove, onAddMore }) {
   const sent = Boolean(quote.sent_to_customer_at)
   return (
     <div className="space-y-4">
@@ -377,7 +377,8 @@ function Review({ job, quote, lines, totals, depositPct, status, isStaff, locked
         {!sent && needsApproval && !approved && !awaiting && lines.length > 0 && <Btn onClick={onSubmit} busy={busy === 'submit'}>Send to the office for approval</Btn>}
         {!sent && isStaff && (awaiting || (needsApproval && !approved)) && lines.length > 0 && <Btn onClick={onApprove} busy={busy === 'approve'} ghost>Approve this quote (office)</Btn>}
         {canSend && <Btn onClick={onSend} busy={busy === 'send'}>Email the quote to the customer</Btn>}
-        {(sent || canSend) && status !== 'accepted' && <Btn onClick={() => onRespond('accepted')} busy={busy === 'respond'}>{sent ? 'Customer accepted' : 'Customer accepted on site (no email)'}</Btn>}
+        {(sent || canSend) && status !== 'accepted' && <Btn onClick={onOrder}>Customer says yes: complete the order form</Btn>}
+        {(sent || canSend) && status !== 'accepted' && <Btn onClick={() => onRespond('accepted')} busy={busy === 'respond'} ghost>Mark accepted without an order form</Btn>}
         {(sent || canSend) && status !== 'declined' && status !== 'accepted' && <Btn onClick={() => onRespond('declined')} busy={busy === 'respond'} ghost>Customer declined</Btn>}
         {sent && (status === 'accepted' || status === 'declined') && isStaff && <Btn onClick={() => onRespond(null)} busy={busy === 'respond'} ghost>Clear the response</Btn>}
       </div>

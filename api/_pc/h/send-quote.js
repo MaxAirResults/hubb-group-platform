@@ -25,6 +25,37 @@ export default async function handler(req, res) {
   try { caller = await requireUser(req.headers.authorization) } catch (e) { return res.status(e.status || 401).json({ error: e.message }) }
   const { quoteId, action, response } = req.body || {}
   const sb = admin()
+  const isStaffCaller = STAFF.includes(caller.profile?.role)
+
+  // Email a stored document (the survey sheet or order form PDF) to the customer.
+  if (action === 'email-doc') {
+    const { jobId, doc } = req.body || {}
+    const label = { sheet: 'Survey sheet', order: 'Order form' }[doc]
+    if (!jobId || !label) return res.status(400).json({ error: 'jobId and doc (sheet|order) are required' })
+    const { data: job } = await sb.from('survey_jobs').select('*').eq('id', jobId).single()
+    if (!job) return res.status(404).json({ error: 'Job not found' })
+    if (!isStaffCaller && job.assigned_surveyor_id !== caller.user.id) return res.status(403).json({ error: 'Not your job' })
+    const to = String(req.body.to || job.customer_email || '').trim()
+    if (!to) return res.status(400).json({ error: 'The customer has no email address' })
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) return res.status(503).json({ error: 'Email sending is not connected' })
+    const { data: docs } = await sb.storage.from(BUCKET).list(`${jobId}/documents`)
+    const f = (docs || []).filter((d) => d.name.startsWith(`${doc}-`)).sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))[0]
+    if (!f) return res.status(400).json({ error: `No ${label.toLowerCase()} PDF saved yet` })
+    const { data: file, error: fErr } = await sb.storage.from(BUCKET).download(`${jobId}/documents/${f.name}`)
+    if (fErr || !file) return res.status(500).json({ error: 'Could not read the PDF' })
+    const first = (job.customer_name || '').trim().split(/\s+/)[0] || 'there'
+    const body = doc === 'sheet'
+      ? `Dear ${first},\n\nThank you for having us out to ${job.property_address} today. Your copy of the survey sheet is attached: what we looked at, what we found and what we recommend.\n\nIf you have any questions, just reply to this email or call us on 01206 615212.\n\nKind regards,\nHUBB Group Property Care`
+      : `Dear ${first},\n\nThank you for choosing HUBB Group Property Care. Your order form is attached, with the information for the customer, your right to cancel and our key terms on the second page. Please keep it.\n\nOur office will call you on the next working day to agree a start date.\n\nKind regards,\nHUBB Group Property Care`
+    try {
+      await mailer().sendMail({ from: `"HUBB Group Property Care" <${process.env.GMAIL_USER}>`, to, subject: `${label} - HUBB Group Property Care (${job.job_number})`, text: body, html: textToHtml(body) + signatureHtml(),
+        attachments: [{ filename: `${safe(job.customer_name)} - ${label}.pdf`, content: Buffer.from(await file.arrayBuffer()), contentType: 'application/pdf' }, ...signatureAttachments()] })
+    } catch (e) { return res.status(500).json({ error: e.message }) }
+    if (to.toLowerCase() !== String(job.customer_email || '').toLowerCase()) await sb.from('survey_jobs').update({ customer_email: to }).eq('id', jobId)
+    await sb.from('audit_log').insert({ job_id: jobId, user_id: caller.user.id, action: `${doc}_emailed`, detail: `${label} emailed to ${to}` })
+    return res.status(200).json({ ok: true, to })
+  }
+
   const { data: quote } = await sb.from('quotes').select('*').eq('id', quoteId).maybeSingle()
   if (!quote) return res.status(404).json({ error: 'Quote not found' })
   const { data: job } = await sb.from('survey_jobs').select('*').eq('id', quote.job_id).single()

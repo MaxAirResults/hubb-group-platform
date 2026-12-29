@@ -157,10 +157,10 @@ function ActionArea({ job, quotes = [], navigate }) {
   if (job.survey_type === 'free') {
     return (
       <div className="space-y-3">
-        {quoteBtn}
-        <button onClick={go('survey')} className="w-full rounded-xl border border-white/20 py-3 text-base font-semibold text-brand-white active:bg-white/10">
-          Survey notes and photos (optional)
+        <button onClick={go('sheet')} className="w-full rounded-xl bg-brand-yellow py-4 text-base font-bold text-brand-black active:brightness-95">
+          Survey sheet: findings, photos, sketch
         </button>
+        {quoteBtn && <div className="[&>button]:bg-white/10 [&>button]:text-brand-white">{quoteBtn}</div>}
       </div>
     )
   }
