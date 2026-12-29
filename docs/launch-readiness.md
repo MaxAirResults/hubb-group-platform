@@ -86,3 +86,7 @@ Week 3: pilot with 3 users (one office, one surveyor, one engineer), fix what th
 
 ## Done 29 Dec (security)
 Items 1-5, 7-11 fixed (migrations 038-040, headers, lhr1, Xero state, Stripe signature when `STRIPE_WEBHOOK_SECRET` is set, pay privacy, PDF auth by header, old endpoints deleted). Engineers keep card-machine payments. Item 6 (WhatsApp command channel): server accepts the secret as an `x-agent-secret` header; the GHL workflow "New Workflow : 1791906425995" still sends it in the URL until its webhook action is edited to use a header.
+
+## Done 29 Dec (speed)
+Code-split by page (entry 268 KB, 86 KB gzip; was 1.9 MB). Installable app: manifest linked, Apple meta, precached shell service worker (push kept). Realtime channel replaces the 30-second poll; one coalesced reload; focus refresh only after a minute away. Signed photo URLs cached. Property Care section renders from the last data instantly and refreshes behind. Customer page fetches only its own records. Functions in London. Measured on the live site: page load 589 ms, 211 KB transferred.
+Still to do: offline survey drafts, optimistic updates and skeletons, smaller PDF embeds, dynamic import of the PDF engines inside pages.
