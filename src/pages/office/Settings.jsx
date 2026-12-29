@@ -13,7 +13,7 @@ const PLACEHOLDERS = '{{first_name}} {{customer_name}} {{address}} {{postcode}} 
 
 // What goes on the documents, and what the automatic messages say. Kept as
 // plain data so the backend only has to fill in the blanks and send.
-export default function Settings() {
+export default function Settings({ templatesOnly = false }) {
   const s = useStore()
   const { division, isAll } = useDivision()
   if (isAll) return <><PageHeader title="Settings" subtitle="Settings are per division" /><Card><Empty>Pick a division in the sidebar.</Empty></Card></>
@@ -24,8 +24,9 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle={`${d.name} - ${d.legal_entity}`} />
+      {!templatesOnly && <PageHeader title="Settings" subtitle={`${d.name} - ${d.legal_entity}`} />}
       <div className="grid gap-5 lg:grid-cols-2">
+        {!templatesOnly && (
         <Card className="p-5">
           <h2 className="mb-1 text-sm font-bold text-white">On the documents</h2>
           <p className="mb-4 text-xs text-white/45">Printed on every report and invoice for this division.</p>
@@ -39,6 +40,7 @@ export default function Settings() {
           <Field label="Bank details (on the invoice)"><TextInput {...C('bank')} /></Field>
           <Field label="Payment terms (on the invoice)"><TextArea rows={2} {...C('payment_terms')} /></Field>
         </Card>
+        )}
 
         <div className="space-y-5">
           {Object.entries(TEMPLATE_META).map(([k, meta]) => {

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
+import { usePcScope, inScope } from '../../context/scope'
 import StatusBadge from '../../components/StatusBadge'
 import { STATUS } from '../../lib/status'
 import { formatGBP } from '../../lib/money'
@@ -7,7 +8,9 @@ import { SearchIcon } from '../../components/icons'
 
 // Reusable jobs table. `fixedStatus` locks it to one status (Pending / Sent views).
 export default function AdminJobs({ title = 'All Jobs', fixedStatus = null }) {
-  const { jobs, quotesByJob, profilesById } = useOutletContext()
+  const { jobs: allJobs, quotesByJob, profilesById } = useOutletContext()
+  const scope = usePcScope()
+  const jobs = useMemo(() => (allJobs || []).filter((j) => inScope(j, scope)), [allJobs, scope])
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')

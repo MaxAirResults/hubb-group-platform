@@ -76,7 +76,11 @@ export default function Settings() {
       updated_at: new Date().toISOString(),
     })
     if (e) setError(e.message)
-    else setSaved(true)
+    else {
+      setSaved(true)
+      // one set of company details: mirror onto the division so group documents and the surveys agree
+      if (pcDivisionId) { try { await setCompany(pcDivisionId, { address: s.registered_office || '', phone: s.telephone || '', email: s.email || '', company_no: s.company_number || '' }) } catch { /* non-fatal */ } }
+    }
     setSaving(false)
   }
 

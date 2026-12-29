@@ -1,24 +1,19 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { DivisionProvider } from './context/DivisionContext'
 import ProtectedRoute, { RoleHome } from './components/ProtectedRoute'
 import ReleaseCheck from './components/ReleaseCheck'
 import PcRoutes from './pc/PcRoutes'
 import PcAdminShell from './pc/pages/admin/PcAdminShell'
-import PcDashboard from './pc/pages/admin/Dashboard'
-import PcJobs from './pc/pages/admin/AdminJobs'
+import PcOverview from './pc/pages/admin/sections/PcOverview'
+import FreeSurveys from './pc/pages/admin/sections/FreeSurveys'
+import PaidSurveys from './pc/pages/admin/sections/PaidSurveys'
+import WorksHub from './pc/pages/admin/sections/WorksHub'
+import PayHub from './pc/pages/admin/sections/PayHub'
+import SettingsHub from './pc/pages/admin/sections/SettingsHub'
 import PcJobDetail from './pc/pages/admin/AdminJobDetail'
-import PcPipeline from './pc/pages/admin/Pipeline'
-import PcActionQueue from './pc/pages/admin/ActionQueue'
-import PcAssistant from './pc/pages/admin/Assistant'
-import PcSurveyFees from './pc/pages/admin/SurveyFees'
-import PcGuarantees from './pc/pages/admin/Guarantees'
-import PcSurveyorPay from './pc/pages/admin/SurveyorPay'
 import PcTeamCalendar from './pc/pages/admin/TeamCalendar'
-import PcKnowledge from './pc/pages/admin/Knowledge'
-import PcAgentInstructions from './pc/pages/admin/AgentInstructions'
 import PcPriceList from './pc/pages/admin/PriceList'
-import PcSettings from './pc/pages/admin/Settings'
 
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
@@ -92,22 +87,26 @@ export default function App() {
 
               {/* Property Care surveys and quotes, inside the same frame. */}
               <Route path="surveys" element={<PcAdminShell />}>
-                <Route index element={<PcDashboard />} />
-                <Route path="jobs" element={<PcJobs />} />
-                <Route path="pending" element={<PcJobs title="Pending Approval" fixedStatus="quote_pending_approval" />} />
-                <Route path="sent" element={<PcJobs title="Sent to Customer" fixedStatus="quote_sent" />} />
-                <Route path="job/:id" element={<PcJobDetail />} />
-                <Route path="pipeline" element={<PcPipeline />} />
-                <Route path="queue" element={<PcActionQueue />} />
-                <Route path="assistant" element={<PcAssistant />} />
-                <Route path="fees" element={<PcSurveyFees />} />
-                <Route path="guarantees" element={<PcGuarantees />} />
-                <Route path="pay" element={<PcSurveyorPay />} />
+                <Route index element={<PcOverview />} />
+                <Route path="free" element={<FreeSurveys />} />
+                <Route path="paid" element={<PaidSurveys />} />
+                <Route path="works" element={<WorksHub />} />
+                <Route path="pay" element={<PayHub />} />
                 <Route path="calendar" element={<PcTeamCalendar />} />
-                <Route path="knowledge" element={<PcKnowledge />} />
-                <Route path="instructions" element={<PcAgentInstructions />} />
                 <Route path="pricing" element={<PcPriceList />} />
-                <Route path="settings" element={<PcSettings />} />
+                <Route path="settings" element={<SettingsHub />} />
+                <Route path="job/:id" element={<PcJobDetail />} />
+                {/* old addresses keep working */}
+                <Route path="jobs" element={<Navigate to="/office/surveys/paid?tab=jobs" replace />} />
+                <Route path="pending" element={<Navigate to="/office/surveys/paid?tab=approve" replace />} />
+                <Route path="sent" element={<Navigate to="/office/surveys/paid?tab=jobs" replace />} />
+                <Route path="pipeline" element={<Navigate to="/office/surveys/paid" replace />} />
+                <Route path="queue" element={<Navigate to="/office/surveys?tab=queue" replace />} />
+                <Route path="assistant" element={<Navigate to="/office/surveys?tab=assistant" replace />} />
+                <Route path="knowledge" element={<Navigate to="/office/surveys?tab=knowledge" replace />} />
+                <Route path="instructions" element={<Navigate to="/office/surveys?tab=instructions" replace />} />
+                <Route path="fees" element={<Navigate to="/office/surveys/paid?tab=fees" replace />} />
+                <Route path="guarantees" element={<Navigate to="/office/surveys/paid?tab=guarantees" replace />} />
               </Route>
             </Route>
 

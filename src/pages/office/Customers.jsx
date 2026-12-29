@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../../data/store'
 import { customersIn, divisionById } from '../../data/queries'
 import { useDivision } from '../../context/DivisionContext'
+import { isWorks } from '../../lib/status'
+import { supabase } from '../../lib/supabase'
 import { fmtDay } from '../../lib/dates'
 import { formatGBP } from '../../lib/money'
 import { Card, PageHeader, Empty, Pill } from '../../components/ui'
@@ -16,7 +18,28 @@ export default function Customers() {
   const { division, isAll, divisionId } = useDivision()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(null)
-  const all = customersIn(s, isAll ? null : divisionId)
+  const base = customersIn(s, isAll ? null : divisionId)
+  // Property Care: survey customers belong here too (they live in survey_jobs until they become works)
+  const [surveys, setSurveys] = useState([])
+  const pc = !isAll && isWorks(division?.slug)
+  useEffect(() => {
+    if (!pc || !supabase) { setSurveys([]); return }
+    supabase.from('survey_jobs').select('id, job_number, customer_name, customer_phone, customer_email, property_address, property_postcode, survey_date, pipeline_stage, status, survey_type, created_at')
+      .then(({ data }) => setSurveys(data || []))
+  }, [pc])
+  const all = useMemo(() => {
+    if (!surveys.length) return base
+    const keyOf = (c) => String(c.customer_email || c.customer_phone || c.customer_name || '').toLowerCase().replace(/\s+/g, '')
+    const map = new Map(base.map((c) => [c.key, { ...c, surveys: [] }]))
+    for (const sj of surveys) {
+      const key = keyOf(sj)
+      if (!map.has(key)) map.set(key, { key, name: sj.customer_name, phone: sj.customer_phone, email: sj.customer_email, source: sj.survey_type === 'free' ? 'Free survey' : 'Survey', jobs: [], surveys: [], billed: 0, outstanding: 0, last: sj.survey_date || sj.created_at.slice(0, 10), addresses: [] })
+      const c = map.get(key); c.surveys.push(sj)
+      const addr = `${sj.property_address}, ${sj.property_postcode}`; if (!c.addresses.includes(addr)) c.addresses.push(addr)
+      if ((sj.survey_date || '') > (c.last || '')) c.last = sj.survey_date
+    }
+    return [...map.values()].sort((a, b) => String(b.last).localeCompare(String(a.last)))
+  }, [base, surveys])
   const list = useMemo(() => {
     const t = q.trim().toLowerCase()
     return all.filter((c) => !t || [c.name, c.phone, c.email, ...c.addresses].join(' ').toLowerCase().includes(t))
@@ -58,6 +81,13 @@ export default function Customers() {
                           <StatusBadge slug={divisionById(s, j.division_id)?.slug} status={j.status} />
                         </Link>
                       </li>
+                    ))}
+                    {(c.surveys || []).map((sj) => (
+                      <Link key={sj.id} to={`/office/surveys/job/${sj.id}`} className="flex items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-white/5">
+                        <span className="w-28 text-xs text-white/40">{sj.job_number}</span>
+                        <span className="min-w-0 flex-1 truncate text-white/80">{sj.property_address}, {sj.property_postcode}</span>
+                        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/70">{sj.survey_type === 'free' ? 'Free survey' : 'Paid survey'} · {(sj.pipeline_stage || sj.status || '').replace(/_/g, ' ')}</span>
+                      </Link>
                     ))}
                   </ul>
                 </div>

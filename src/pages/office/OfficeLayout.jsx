@@ -29,21 +29,18 @@ const NAV = [
 
 // Property Care has two halves. The surveys pages (from the former survey app)
 // sit under their own heading; the works pages under another; company items last.
-const SURVEYS = [
-  { to: '/office/surveys', end: true, label: 'Surveys home', icon: GridIcon },
-  { to: '/office/surveys/pipeline', label: 'Pipeline', icon: BoltIcon },
-  { to: '/office/surveys/jobs', label: 'Survey jobs', icon: ListIcon },
-  { to: '/office/surveys/pending', label: 'Quotes to approve', icon: FileIcon },
+const PC_NAV = [
+  { to: '/office/surveys', end: true, label: 'Overview', icon: GridIcon },
+  { to: '/office/surveys/free', label: 'Free surveys', icon: SparkIcon },
+  { to: '/office/surveys/paid', label: 'Paid surveys', icon: FileIcon },
+  { to: '/office/surveys/works', label: 'Remedial works', icon: BoltIcon },
+  { to: '/office/customers', label: 'Customers', icon: PersonIcon },
+  { to: '/office/surveys/calendar', label: 'Calendar', icon: CalendarIcon },
+  { to: '/office/surveys/pay', label: 'Pay', icon: PoundIcon, admin: true },
   { to: '/office/surveys/pricing', label: 'Price list', icon: TagIcon },
-  { to: '/office/surveys/fees', label: 'Survey fees', icon: PoundIcon },
-  { to: '/office/surveys/guarantees', label: 'Guarantees', icon: FileIcon },
-  { to: '/office/surveys/calendar', label: 'Surveyor calendar', icon: CalendarIcon },
-  { to: '/office/surveys/pay', label: 'Surveyor pay', icon: PoundIcon, admin: true },
-  { to: '/office/surveys/queue', label: 'Action queue', icon: SparkIcon },
-  { to: '/office/surveys/assistant', label: 'Assistant', icon: SparkIcon },
-  { to: '/office/surveys/settings', label: 'Survey settings', icon: GearIcon, admin: true },
+  { to: '/office/surveys/settings', label: 'Settings', icon: GearIcon, admin: true },
 ]
-const WORKS_PATHS = ['/office', '/office/board', '/office/jobs', '/office/schedule', '/office/materials', '/office/invoices', '/office/customers', '/office/pay', '/office/timesheets']
+const PC_COMPANY = ['/office/team', '/office/insights', '/office/divisions']
 
 export default function OfficeLayout() {
   const { profile, signOut } = useAuth()
@@ -56,9 +53,8 @@ export default function OfficeLayout() {
   // Property Care: three headed groups. Everyone else: the flat list.
   const sections = !isAll && isWorks(division?.slug)
     ? [
-        { title: 'Surveys', items: SURVEYS.filter(allowed) },
-        { title: 'Works', items: items.filter((n) => WORKS_PATHS.includes(n.to)) },
-        { title: 'Company', items: items.filter((n) => !WORKS_PATHS.includes(n.to)) },
+        { title: 'Property Care', items: PC_NAV.filter(allowed) },
+        { title: 'Company', items: items.filter((n) => PC_COMPANY.includes(n.to)) },
       ]
     : [{ title: null, items }]
   const subtitle = isAll ? 'Group' : division?.name

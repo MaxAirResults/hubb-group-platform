@@ -318,6 +318,11 @@ export default function AdminJobDetail() {
         .update({ customer_response: response, customer_responded_at: response ? now : null })
         .eq('id', quoteId)
       if (error) throw error
+      // Same database now: the server action puts an accepted quote on the works board (and moves the GHL card).
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        await fetch('/api/pc/send-quote', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ quoteId, action: 'respond', response }) })
+      } catch { /* the board catches up on the next reload */ }
       // Accepting nudges the pipeline to "Accepted" if it's still pre-accept
       // (via the server so the GHL sales board moves too).
       if (response === 'accepted' && !['works_booked', 'works_in_progress', 'works_complete', 'paid', 'lost'].includes(job.pipeline_stage)) {

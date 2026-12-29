@@ -1,13 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext, useNavigate } from 'react-router-dom'
+import { usePcScope, inScope } from '../../context/scope'
 import { PIPELINE, pipelineStage } from '../../lib/pipeline'
 import { setJobStage } from '../../lib/setStage'
 import { formatGBP } from '../../lib/money'
 
 // CRM board — every customer grouped by stage. Drag a card between columns to
 // move that customer through the pipeline (desktop drag-and-drop).
+const WORKS_STAGES = ['works_booked', 'works_in_progress', 'works_complete', 'paid']
+const FREE_HIDE = ['survey_paid', 'report_sent', 'quote_requested']
+
 export default function Pipeline() {
-  const { jobs = [], quotesByJob = {}, reload } = useOutletContext()
+  const ctx = useOutletContext()
+  const scope = usePcScope()
+  // Inside a survey section: only that section's jobs, and works stages fold into one "Won" column -
+  // the works board owns those stages and mirrors them back here.
+  const jobs = useMemo(() => (ctx.jobs || []).filter((j) => inScope(j, scope)), [ctx.jobs, scope])
+  const { quotesByJob = {}, reload } = ctx
+  const stages = useMemo(() => {
+    if (!scope) return PIPELINE
+    return PIPELINE.filter((s) => !WORKS_STAGES.includes(s.key) && (scope !== 'free' || !FREE_HIDE.includes(s.key)))
+      .map((s) => (s.key === 'accepted' ? { ...s, label: 'Won - in works' } : s))
+  }, [scope])
+  const fold = (st) => (scope && WORKS_STAGES.includes(st) ? 'accepted' : st)
   const navigate = useNavigate()
 
   // Local copy so a drop reflects instantly; re-syncs when the shared data reloads.
@@ -45,13 +60,13 @@ export default function Pipeline() {
   useEffect(() => stopAutoScroll, [])
 
   const byStage = useMemo(() => {
-    const g = Object.fromEntries(PIPELINE.map((s) => [s.key, []]))
+    const g = Object.fromEntries(stages.map((s) => [s.key, []]))
     for (const j of localJobs) {
-      const st = pipelineStage(j)
+      const st = fold(pipelineStage(j))
       ;(g[st] || (g[st] = [])).push(j)
     }
     return g
-  }, [localJobs])
+  }, [localJobs, stages, scope])
 
   async function drop(targetKey) {
     const id = dragId
@@ -87,7 +102,7 @@ export default function Pipeline() {
         onDragOver={(e) => { e.preventDefault(); pointerX.current = e.clientX }}
         className="flex gap-4 overflow-x-auto pb-4"
       >
-        {PIPELINE.map((s) => {
+        {stages.map((s) => {
           const list = byStage[s.key] || []
           const isOver = overCol === s.key
           return (

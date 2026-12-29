@@ -1,6 +1,6 @@
 import { isWorks } from '../../lib/status'
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useStore, simulateGhlBooking } from '../../data/store'
 import { jobsIn, divisionById, invoicesIn, invoiceTotals, notificationsFor, recentActivity, runSheet, jobOnDay } from '../../data/queries'
 import { useDivision } from '../../context/DivisionContext'
@@ -33,6 +33,7 @@ export default function Dashboard() {
   const attention = notificationsFor(s, profile, scope, false)
   const recent = recentActivity(s, scope).slice(0, 12)
 
+  if (!isAll && isWorks(division?.slug)) return <Navigate to="/office/surveys" replace />
   return (
     <>
       <PageHeader
