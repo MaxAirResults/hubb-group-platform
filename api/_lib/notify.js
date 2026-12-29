@@ -1,6 +1,7 @@
 // Internal messages to the team (engineers, the office) - plain text, built
 // the same way on the server and in the app. Nothing customer-facing here.
-export const APP_URL = 'https://hubb-group-platform.vercel.app'
+// Set PUBLIC_APP_URL in Vercel once app.hubbgroupltd.co.uk is live; links in emails and pushes use it.
+export const APP_URL = process.env.PUBLIC_APP_URL || 'https://hubb-group-platform.vercel.app'
 
 const when = (job) => {
   if (!job?.scheduled_date) return 'date TBC'
