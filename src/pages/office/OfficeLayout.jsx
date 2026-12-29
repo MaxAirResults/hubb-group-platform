@@ -6,6 +6,7 @@ import Logo from '../../components/Logo'
 import DivisionSwitcher from '../../components/DivisionSwitcher'
 import { ClockIcon, TagIcon, GridIcon, BoltIcon, ListIcon, CalendarIcon, PoundIcon, UsersIcon, PlugIcon, LayersIcon, MenuIcon, FileIcon, PersonIcon, GearIcon, SparkIcon } from '../../components/icons'
 import NotificationBell from '../../components/NotificationBell'
+import AssistantDrawer from '../../components/AssistantDrawer'
 import { isWorks } from '../../lib/status'
 
 const NAV = [
@@ -111,6 +112,7 @@ export default function OfficeLayout() {
         <div className="hidden justify-end px-8 pt-4 lg:flex"><NotificationBell /></div>
         <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8 lg:pt-2">
           <Outlet />
+          <AssistantDrawer />
         </main>
       </div>
     </div>

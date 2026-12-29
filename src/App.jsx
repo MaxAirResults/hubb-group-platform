@@ -101,10 +101,10 @@ export default function App() {
                 <Route path="pending" element={<Navigate to="/office/surveys/paid?tab=approve" replace />} />
                 <Route path="sent" element={<Navigate to="/office/surveys/paid?tab=jobs" replace />} />
                 <Route path="pipeline" element={<Navigate to="/office/surveys/paid" replace />} />
-                <Route path="queue" element={<Navigate to="/office/surveys?tab=queue" replace />} />
-                <Route path="assistant" element={<Navigate to="/office/surveys?tab=assistant" replace />} />
-                <Route path="knowledge" element={<Navigate to="/office/surveys?tab=knowledge" replace />} />
-                <Route path="instructions" element={<Navigate to="/office/surveys?tab=instructions" replace />} />
+                <Route path="queue" element={<Navigate to="/office/surveys" replace />} />
+                <Route path="assistant" element={<Navigate to="/office/surveys" replace />} />
+                <Route path="knowledge" element={<Navigate to="/office/surveys/settings?tab=knowledge" replace />} />
+                <Route path="instructions" element={<Navigate to="/office/surveys/settings?tab=rules" replace />} />
                 <Route path="fees" element={<Navigate to="/office/surveys/paid?tab=fees" replace />} />
                 <Route path="guarantees" element={<Navigate to="/office/surveys/paid?tab=guarantees" replace />} />
               </Route>

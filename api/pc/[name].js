@@ -5,6 +5,7 @@ import { loadPcEnv } from '../_pc/lib/env.js'
 
 const handlers = {
   'agent-chat': () => import('../_pc/h/agent-chat.js'),
+  'assist': () => import('../_pc/h/assist.js'),
   'agent-command': () => import('../_pc/h/agent-command.js'),
   'ai-draft-quote': () => import('../_pc/h/ai-draft-quote.js'),
   'convert-photo': () => import('../_pc/h/convert-photo.js'),

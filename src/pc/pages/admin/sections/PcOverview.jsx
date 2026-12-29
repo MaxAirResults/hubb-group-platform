@@ -3,23 +3,19 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useStore } from '../../../../data/store'
 import { jobsIn } from '../../../../data/queries'
 import { useDivision } from '../../../../context/DivisionContext'
-import ActionQueue from '../ActionQueue'
-import Assistant from '../Assistant'
-import Knowledge from '../Knowledge'
-import AgentInstructions from '../AgentInstructions'
 import { SectionHeader, useTab } from './Tabs'
 
-const TABS = [{ key: 'overview', label: 'Overview' }, { key: 'queue', label: 'Action queue' }, { key: 'assistant', label: 'Assistant' }, { key: 'knowledge', label: 'Knowledge base' }, { key: 'instructions', label: 'Assistant rules' }]
+const TABS = [{ key: 'overview', label: 'Overview' }]
 const gbp = (n) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(n || 0)
 const WON = ['accepted', 'works_booked', 'works_in_progress', 'works_complete', 'paid']
 
 // Property Care at a glance: the three sections side by side, plus the assistant.
 export default function PcOverview() {
-  const { jobs = [], quotesByJob = {}, brainQueue = [] } = useOutletContext()
+  const { jobs = [], quotesByJob = {} } = useOutletContext()
   const s = useStore()
   const { divisionId } = useDivision()
   const works = useMemo(() => jobsIn(s, divisionId).filter((j) => !['paid', 'lost'].includes(j.status)), [s, divisionId])
-  const tabs = TABS.map((t) => (t.key === 'queue' ? { ...t, count: brainQueue.length } : t))
+  const tabs = TABS
   const [tab, setTab] = useTab(tabs)
   const today = new Date().toISOString().slice(0, 10)
   const week = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
@@ -47,18 +43,8 @@ export default function PcOverview() {
           <Col title="Free surveys" to="/office/surveys/free" rows={[['Booked this week', free.booked], ['Quotes to approve', free.approve], ['Quotes with customers', free.out], ['Won', `${free.won} · ${gbp(free.value)}`]]} />
           <Col title="Paid surveys" to="/office/surveys/paid" rows={[['Booked this week', paid.booked], ['Quotes to approve', paid.approve], ['Quotes with customers', paid.out], ['Won', `${paid.won} · ${gbp(paid.value)}`]]} />
           <Col title="Remedial works" to="/office/surveys/works" rows={[['To plan', w.plan], ['Booked', w.booked], ['On site', w.live], ['Complete, to invoice', w.done], ['Open value ex VAT', gbp(w.value)]]} />
-          {brainQueue.length > 0 && (
-            <button onClick={() => setTab('queue')} className="rounded-xl border border-brand-yellow/40 bg-brand-yellow/10 p-4 text-left lg:col-span-3">
-              <p className="text-sm font-bold text-brand-yellow">{brainQueue.length} item{brainQueue.length === 1 ? '' : 's'} waiting in the action queue</p>
-              <p className="text-xs text-white/60">Customer replies and follow-ups the assistant has drafted for you to approve.</p>
-            </button>
-          )}
         </div>
       )}
-      {tab === 'queue' && <ActionQueue />}
-      {tab === 'assistant' && <Assistant />}
-      {tab === 'knowledge' && <Knowledge />}
-      {tab === 'instructions' && <AgentInstructions />}
     </>
   )
 }
