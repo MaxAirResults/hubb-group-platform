@@ -3,6 +3,8 @@ import { useParams, useNavigate, useOutletContext } from 'react-router-dom'
 import JSZip from 'jszip'
 import { supabase } from '../../lib/supabase'
 import { buildEmail } from '../../lib/emailTemplates'
+import TaskModal from '../../../components/TaskModal'
+import { useAuth as usePcAuth } from '../../context/AuthContext'
 import { generateReportPdf } from '../../lib/pdf/reportPdf'
 import { generateScopePdf } from '../../lib/pdf/scopePdf'
 import { loadReportPhotos } from '../../lib/pdf/loadReportPhotos'
@@ -362,6 +364,8 @@ export default function AdminJobDetail() {
   // Survey complete → email the customer "report ready, pay to receive it" with
   // the Stripe link. On payment, the webhook auto-releases the report.
   const [feeSheet, setFeeSheet] = useState(false)
+  const [taskOpen, setTaskOpen] = useState(false)
+  const { pcDivisionId } = usePcAuth()
   async function requestReportPayment(feeExVat, feeNote) {
     setFeeSheet(false)
     setBusy(true)
@@ -617,6 +621,12 @@ export default function AdminJobDetail() {
               Edit quote
             </button>
             <button
+              onClick={() => setTaskOpen(true)}
+              className="rounded-lg border border-white/20 px-3 py-1.5 text-sm font-bold text-brand-white"
+            >
+              Add to To do
+            </button>
+            <button
               onClick={() => setComposing(true)}
               className="rounded-lg bg-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-black"
             >
@@ -638,6 +648,7 @@ export default function AdminJobDetail() {
       </div>
 
       {feeSheet && <SurveyFeeSheet job={job} onSend={requestReportPayment} onClose={() => setFeeSheet(false)} />}
+      {taskOpen && pcDivisionId && <TaskModal divisionId={pcDivisionId} preset={{ customer_name: job.customer_name, job_kind: 'survey', job_id: job.id }} onClose={() => setTaskOpen(false)} />}
       {/* Survey fee status — clear at a glance */}
       <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${job.survey_fee_paid_at ? 'border-status-approved/40 bg-status-approved/10' : job.report_payment_requested_at ? 'border-brand-yellow/40 bg-brand-yellow/10' : 'border-white/10 bg-white/5'}`}>
         <div className="flex items-center gap-2 text-sm font-semibold">

@@ -8,7 +8,7 @@ import { ClockIcon, TagIcon, GridIcon, BoltIcon, ListIcon, CalendarIcon, PoundIc
 import NotificationBell from '../../components/NotificationBell'
 import AssistantDrawer from '../../components/AssistantDrawer'
 import { isWorks } from '../../lib/status'
-import { apiCall } from '../../lib/api'
+import { supabase } from '../../lib/supabase'
 
 const NAV = [
   { to: '/office', end: true, label: 'Dashboard', icon: GridIcon },
@@ -54,7 +54,7 @@ export default function OfficeLayout() {
   const [todoCount, setTodoCount] = useState(null)
   useEffect(() => {
     if (!['admin', 'manager'].includes(role) && !isGroupOwner) return
-    const load = () => apiCall(`/api/pc/todo${isAll ? '' : `?division_id=${division?.id}`}`, { method: 'GET' }).then((r) => setTodoCount((r.items || []).filter((i) => ['overdue', 'today'].includes(i.severity)).length)).catch(() => {})
+    const load = () => { if (!supabase) return; let q = supabase.from('tasks').select('id', { count: 'exact', head: true }).is('done_at', null).lte('due', new Date().toISOString().slice(0, 10)); if (!isAll && division?.id) q = q.eq('division_id', division.id); q.then(({ count }) => setTodoCount(count || 0)) }
     load(); const t = setInterval(load, 5 * 60000); return () => clearInterval(t)
   }, [division?.id, isAll, role, isGroupOwner])
 

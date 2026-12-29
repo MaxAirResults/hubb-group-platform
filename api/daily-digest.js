@@ -36,15 +36,15 @@ export default async function handler(req, res) {
     const jobOf = (id) => (jobs || []).find((j) => j.id === id)
     const add = (title, items) => { if (items.length) lines.push(`${title}\n${items.map((x) => `  - ${x}`).join('\n')}`) }
     // The To do list: what needs a person today, with the money riding on it.
-    let todo = []
-    try { todo = (await computeTodo(sb, { divisionIds: [d.id] })).filter((i) => ['overdue', 'today'].includes(i.severity)) } catch (e) { console.error('todo', e.message) }
-    const gbp = (n) => `£${Number(n || 0).toLocaleString('en-GB', { maximumFractionDigits: 0 })}`
-    const tline = (i) => `${i.severity === 'overdue' ? 'OVERDUE ' : ''}${i.title} - ${i.customer || ''}${i.postcode ? `, ${i.postcode}` : ''}${i.value ? ` (${gbp(i.value)})` : ''}${i.owner_id ? ` - ${who(i.owner_id)}` : ''}${i.detail ? ` - ${i.detail}` : ''}`
-    if (todo.length) {
-      const total = todo.reduce((t, i) => t + (i.value || 0), 0)
-      lines.push(`TO DO TODAY: ${todo.length} item${todo.length === 1 ? '' : 's'}${total ? `, ${gbp(total)} riding on them` : ''} (${APP_URL}/office/todo)\n${todo.slice(0, 40).map((i) => `  - ${tline(i)}`).join('\n')}${todo.length > 40 ? `\n  ...and ${todo.length - 40} more on the To do page` : ''}`)
-    }
-    perOwner[d.id] = todo
+    // The To do list people keep by hand: what is due today or late.
+    const { data: tasks } = await sb.from('tasks').select('id, title, customer_name, assigned_to, due').eq('division_id', d.id).is('done_at', null).lte('due', today).order('due')
+    const tline = (t) => `${t.due < today ? 'LATE ' : ''}${t.customer_name ? t.customer_name + ': ' : ''}${t.title}${t.assigned_to ? ` - ${who(t.assigned_to)}` : ''}`
+    if (tasks?.length) lines.push(`TO DO (${APP_URL}/office/todo)\n${tasks.map((t) => `  - ${tline(t)}`).join('\n')}`)
+    perOwner[d.id] = (tasks || []).map((t) => ({ owner_id: t.assigned_to, title: t.title, customer: t.customer_name, severity: t.due < today ? 'overdue' : 'today', detail: '' }))
+    // Only the few things that need a decision from the office; nothing else is generated.
+    let needs = []
+    try { needs = (await computeTodo(sb, { divisionIds: [d.id] })).filter((i) => ['quote_approve', 'inv_unsent', 'msg_failed', 'works_missing'].includes(i.kind)) } catch (e) { console.error('todo', e.message) }
+    add('Needs a decision', needs.map((i) => `${i.title} - ${i.customer || ''}${i.postcode ? `, ${i.postcode}` : ''}`))
     add('Messages that failed to send', (failed || []).map((m) => `${m.template} by ${m.channel} to ${m.to_addr || '?'}: ${m.provider_id || 'unknown error'}`))
     add('Things the app could not do (see the job\'s activity)', (shouts || []).map((a) => `${jobOf(a.job_id)?.customer_name || a.job_id}: ${a.what}`))
     add('Jobs in the next 2 days with no engineer', (jobs || []).filter((j) => !j.assigned_to && j.scheduled_date && j.scheduled_date >= today && j.scheduled_date <= inDays(2)).map((j) => `${j.job_number} ${j.customer_name}, ${j.postcode} - ${j.scheduled_date} ${j.scheduled_time || ''}`))

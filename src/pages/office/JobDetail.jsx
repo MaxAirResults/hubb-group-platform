@@ -9,6 +9,7 @@ import { TimeEntryModal, MaterialModal } from '../../components/CostModals'
 import { openPdf, reportPdfUrl } from '../../lib/api'
 import { formatGBP } from '../../lib/money'
 import { Card, PageHeader, Button, Pill, KV, Empty } from '../../components/ui'
+import TaskModal from '../../components/TaskModal'
 import StatusBadge from '../../components/StatusBadge'
 import Priority from '../../components/Priority'
 import DispatchModal from '../../components/DispatchModal'
@@ -27,6 +28,7 @@ export default function JobDetail() {
   const job = jobById(s, id)
   const [tab, setTab] = useState('overview')
   const [dispatch, setDispatch] = useState(false)
+  const [taskOpen, setTaskOpen] = useState(false)
 
   if (!job) return <Card><Empty>That job doesn't exist. <Link to="/office/jobs" className="accent">All jobs</Link></Empty></Card>
 
@@ -52,6 +54,7 @@ export default function JobDetail() {
 
   // What the office can do right now, driven by the stage.
   const actions = []
+  actions.push(<Button key="task" variant="ghost" onClick={() => setTaskOpen(true)}>Add to To do</Button>)
   if (works && !terminal && !job.assigned_to) actions.push(<Button key="book" onClick={() => setDispatch(true)}>Book the crew</Button>)
   if (works && !terminal && job.assigned_to) actions.push(<Button key="re" variant="ghost" onClick={() => setDispatch(true)}>Change crew or dates</Button>)
   if (!works && job.status === 'booked' && !job.assigned_to) actions.push(<Button key="assign" onClick={() => setDispatch(true)}>Assign an engineer</Button>)
@@ -74,6 +77,7 @@ export default function JobDetail() {
         subtitle={`${job.job_number} · ${job.address}, ${job.postcode}`}
         actions={actions}
       />
+      {taskOpen && <TaskModal divisionId={division.id} preset={{ customer_name: job.customer_name, job_kind: 'works', job_id: job.id }} onClose={() => setTaskOpen(false)} />}
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <Pill tone="accent">{division.name}</Pill>
