@@ -8,3 +8,4 @@ supabase/FIRST-LOGIN.txt
 .env*
 supabase/GHL-WEBHOOK-URL.txt
 livestate.json
+docs/pc-import/cutover/.ghl-webhook-secret

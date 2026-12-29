@@ -9,6 +9,7 @@ const handlers = {
   'ai-draft-quote': () => import('../_pc/h/ai-draft-quote.js'),
   'convert-photo': () => import('../_pc/h/convert-photo.js'),
   'cron-brain': () => import('../_pc/h/cron-brain.js'),
+  'cutover': () => import('../_pc/h/cutover.js'),
   'delete-job': () => import('../_pc/h/delete-job.js'),
   'ghl-webhook': () => import('../_pc/h/ghl-webhook.js'),
   'issue-guarantee': () => import('../_pc/h/issue-guarantee.js'),

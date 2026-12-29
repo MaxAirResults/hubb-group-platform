@@ -1,0 +1,39 @@
+import Stripe from 'stripe'
+import { admin } from '../lib/supabaseAdmin.js'
+
+// Cutover helpers, run with the cron secret. Nothing here needs a dashboard login:
+//   ?action=status                     which secrets are present (names only) and row counts
+//   ?action=stripe-webhooks[&apply=1]  list Stripe webhook endpoints; with apply, add one for this
+//                                      app (cloning the old endpoint's events) and disable the old
+export default async function handler(req, res) {
+  const ok = process.env.CRON_SECRET && (req.query?.secret === process.env.CRON_SECRET || req.headers.authorization === `Bearer ${process.env.CRON_SECRET}`)
+  if (!ok) return res.status(401).json({ error: 'Not authorised' })
+  const action = req.query?.action || 'status'
+  const here = `https://${req.headers.host}`
+  try {
+    if (action === 'status') {
+      const names = ['STRIPE_SECRET_KEY', 'STRIPE_SURVEY_PRICE_ID', 'XERO_CLIENT_ID', 'XERO_CLIENT_SECRET', 'XERO_REDIRECT_URI', 'XERO_PAYMENT_ACCOUNT', 'ANTHROPIC_API_KEY', 'GHL_PC_TOKEN', 'GHL_PC_LOCATION_ID', 'PC_GHL_WEBHOOK_SECRET', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'AGENT_CMD_SECRET']
+      const env = Object.fromEntries(names.map((n) => [n, process.env[n] ? (process.env[n] === '[SENSITIVE]' ? 'PLACEHOLDER' : 'set') : 'missing']))
+      const sb = admin()
+      const count = async (t) => (await sb.from(t).select('id', { count: 'exact', head: true })).count
+      return res.status(200).json({ env, rows: { survey_jobs: await count('survey_jobs'), quotes: await count('quotes'), survey_photos: await count('survey_photos') } })
+    }
+    if (action === 'stripe-webhooks') {
+      if (!process.env.STRIPE_SECRET_KEY || process.env.STRIPE_SECRET_KEY === '[SENSITIVE]') return res.status(400).json({ error: 'STRIPE_SECRET_KEY is not set yet' })
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
+      const list = (await stripe.webhookEndpoints.list({ limit: 50 })).data
+      const mine = `${here}/api/pc/stripe-webhook`
+      const old = list.filter((w) => /hubb-survey/.test(w.url))
+      const existing = list.find((w) => w.url === mine)
+      const report = { endpoints: list.map((w) => ({ id: w.id, url: w.url, status: w.status, events: w.enabled_events })), applied: false }
+      if (req.query?.apply === '1') {
+        const events = old[0]?.enabled_events?.length ? old[0].enabled_events : ['checkout.session.completed']
+        if (!existing) { const w = await stripe.webhookEndpoints.create({ url: mine, enabled_events: events, description: 'HUBB Group platform (surveys)' }); report.created = w.id }
+        for (const w of old) if (w.status === 'enabled') { await stripe.webhookEndpoints.update(w.id, { disabled: true }); report.disabled = [...(report.disabled || []), w.id] }
+        report.applied = true
+      }
+      return res.status(200).json(report)
+    }
+    return res.status(400).json({ error: 'Unknown action' })
+  } catch (e) { return res.status(500).json({ error: e.message }) }
+}
