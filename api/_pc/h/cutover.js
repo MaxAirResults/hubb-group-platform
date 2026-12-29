@@ -34,6 +34,28 @@ export default async function handler(req, res) {
       }
       return res.status(200).json(report)
     }
+    if (action === 'stripe-price') {
+      // find the survey-fee price (£399) so STRIPE_SURVEY_PRICE_ID can be set
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
+      const prices = (await stripe.prices.list({ limit: 100, active: true, expand: ['data.product'] })).data
+      return res.status(200).json({ prices: prices.map((p) => ({ id: p.id, amount: p.unit_amount, currency: p.currency, product: p.product?.name, created: new Date(p.created * 1000).toISOString().slice(0, 10) })) })
+    }
+    if (action === 'stripe-replay') {
+      // Payments completed in the last N hours (default 48) that the webhook may have missed during
+      // the switch: feed each completed session to the same handler the webhook uses.
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
+      const since = Math.floor(Date.now() / 1000) - Number(req.query.hours || 48) * 3600
+      const sessions = (await stripe.checkout.sessions.list({ limit: 100, created: { gte: since } })).data.filter((s) => s.payment_status === 'paid')
+      const { default: webhook } = await import('./stripe-webhook.js')
+      const results = []
+      for (const s of sessions) {
+        let out = null
+        const fake = { status: (c) => ({ json: (j) => { out = { code: c, ...j } } }) }
+        try { await webhook({ method: 'POST', body: { type: 'checkout.session.completed', data: { object: { id: s.id } } } }, fake) } catch (e) { out = { error: e.message } }
+        results.push({ session: s.id, amount: s.amount_total, result: out })
+      }
+      return res.status(200).json({ checked: sessions.length, results })
+    }
     return res.status(400).json({ error: 'Unknown action' })
   } catch (e) { return res.status(500).json({ error: e.message }) }
 }
