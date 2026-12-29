@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import { useAuth } from '../../../context/AuthContext'
 import Spinner from '../../../components/Spinner'
-import { generateQuoteV2Pdf } from '../../../lib/pdf/quoteV2Pdf'
 import {
   GROUPS, gbp, gbpP, toPence, lineTotalPence, totalsPence, unitShort, unitLabel, unitPlural, sheetPrice, lineMaths, gbpInc,
   QUOTE_STATUS, quoteStatus, cachePriceList, cachedPriceList, cacheDraft, cachedDraft, queueOp, flushOps, pendingOps, isNetworkError,
@@ -192,7 +191,7 @@ export default function QuoteV2() {
   const buildPdf = async () => {
     setBusy('pdf')
     try {
-      const doc = generateQuoteV2Pdf({ job, quote: { ...quote, deposit_pct: depositPct }, lines, surveyorName, settings, items })
+      const doc = (await import('../../../lib/pdf/quoteV2Pdf')).generateQuoteV2Pdf({ job, quote: { ...quote, deposit_pct: depositPct }, lines, surveyorName, settings, items })
       const blob = doc.output('blob')
       const path = `${id}/documents/quote-${quote.quote_number}.pdf`
       const { error: e } = await supabase.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: 'application/pdf' })
@@ -205,7 +204,7 @@ export default function QuoteV2() {
   const send = async (to) => {
     setBusy('send')
     try {
-      const doc = generateQuoteV2Pdf({ job, quote: { ...quote, deposit_pct: depositPct }, lines, surveyorName, settings, items })
+      const doc = (await import('../../../lib/pdf/quoteV2Pdf')).generateQuoteV2Pdf({ job, quote: { ...quote, deposit_pct: depositPct }, lines, surveyorName, settings, items })
       const { error: upErr } = await supabase.storage.from(BUCKET).upload(`${id}/documents/quote-${quote.quote_number}.pdf`, doc.output('blob'), { upsert: true, contentType: 'application/pdf' })
       if (upErr) throw new Error('Could not save the PDF - check the signal and try again')
       await api({ quoteId: quote.id, action: 'send', to })

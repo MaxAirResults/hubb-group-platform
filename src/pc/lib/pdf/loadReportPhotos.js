@@ -20,7 +20,7 @@ export async function loadReportPhotos(jobId) {
     // rotation and trims to MAX_DIM afterwards.
     const { data: signed } = await supabase.storage
       .from(BUCKET)
-      .createSignedUrl(row.photo_url, 3600, { transform: { width: 1500, quality: 80 } })
+      .createSignedUrl(row.photo_url, 3600, { transform: { width: 1200, quality: 72 } })
     if (!signed?.signedUrl) continue
     try {
       const blob = await (await fetch(signed.signedUrl)).blob()

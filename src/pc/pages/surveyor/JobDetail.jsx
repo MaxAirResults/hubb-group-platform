@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import StatusBadge from '../../components/StatusBadge'
-import Spinner from '../../components/Spinner'
+import { SkeletonPage } from '../../components/Skeleton'
 import { PinIcon, ClockIcon } from '../../components/icons'
 
 // Read-only job info (Section 1). The survey form, quote builder and
@@ -44,9 +44,7 @@ export default function JobDetail() {
 
   if (loading) {
     return (
-      <div className="flex min-h-full items-center justify-center bg-neutral-950">
-        <Spinner light />
-      </div>
+      <div className="min-h-full bg-neutral-950"><SkeletonPage /></div>
     )
   }
 

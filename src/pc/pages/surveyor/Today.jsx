@@ -3,7 +3,7 @@ import { useOutletContext, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import JobCard from '../../components/JobCard'
-import Spinner from '../../components/Spinner'
+import { SkeletonCards } from '../../components/Skeleton'
 
 // Local YYYY-MM-DD (matches the date stored in survey_jobs.survey_date).
 function todayStr() {
@@ -38,9 +38,7 @@ export default function Today() {
       {newQuote && <NewCustomer userId={user?.id} onClose={() => setNewQuote(false)} onCreated={(j) => navigate(`/pc/surveyor/job/${j.id}/quote-v2/new`)} />}
 
       {loading ? (
-        <div className="flex justify-center pt-10">
-          <Spinner light />
-        </div>
+        <SkeletonCards n={2} />
       ) : error ? (
         <ErrorBox error={error} />
       ) : todaysJobs.length === 0 ? (

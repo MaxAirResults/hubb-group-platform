@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { cachePriceList, cachedPriceList, sheetPrice, gbpInc, unitShort } from '../../lib/pricelist'
-import { generatePriceSheetPdf } from '../../lib/pdf/priceSheetPdf'
 
 const STAFF = ['admin', 'owner', 'manager']
 
@@ -35,7 +34,7 @@ export default function Prices() {
     })()
   }, [staff])
   const shown = useMemo(() => (items || []).filter((i) => (cat === 'all' || i.category === cat) && (!q || `${i.description} ${i.sheet_note || ''}`.toLowerCase().includes(q.toLowerCase()))), [items, cat, q])
-  const print = (internal) => { const doc = generatePriceSheetPdf({ items: items || [], categories: cats, costs, internal }); window.open(URL.createObjectURL(doc.output('blob')), '_blank') }
+  const print = async (internal) => { const doc = (await import('../../lib/pdf/priceSheetPdf')).generatePriceSheetPdf({ items: items || [], categories: cats, costs, internal }); window.open(URL.createObjectURL(doc.output('blob')), '_blank') }
   if (!items) return <div className="p-6 text-center text-white/50">Loading the price sheet…</div>
   return (
     <div className="mx-auto max-w-md px-4 pb-8 pt-4 text-brand-white">

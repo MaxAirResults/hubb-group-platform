@@ -1,3 +1,4 @@
+import { queueOp, isNetworkError } from './pricelist'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { useAuth } from '../context/AuthContext'
@@ -107,8 +108,15 @@ export function useSurveyData(jobId) {
       clearTimeout(savedTimer.current)
       savedTimer.current = setTimeout(() => setSaveState('idle'), 2000)
     } catch (e) {
-      console.error('Autosave failed:', e.message)
-      setSaveState('error')
+      if (isNetworkError(e)) {
+        // No signal: keep the changes on the phone and send them when it comes back.
+        if (Object.keys(surveyPatch).length) queueOp({ op: 'update', table: 'survey_data', col: 'job_id', val: jobId, row: surveyPatch })
+        if (Object.keys(jobPatch).length) queueOp({ op: 'update', table: 'survey_jobs', col: 'id', val: jobId, row: { ...jobPatch, updated_at: new Date().toISOString() } })
+        setSaveState('queued')
+      } else {
+        console.error('Autosave failed:', e.message)
+        setSaveState('error')
+      }
     }
   }, [jobId])
 

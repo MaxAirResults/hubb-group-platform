@@ -3,7 +3,6 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import Spinner from '../../components/Spinner'
 import { UNITS, unitLabel, unitShort, unitPlural, gbp, gbpInc, incVat, sheetPrice, parseCsv, toCsv, unitIn, slugify } from '../../lib/pricelist'
-import { generatePriceSheetPdf } from '../../lib/pdf/priceSheetPdf'
 
 const ADMIN = ['admin', 'owner']
 const blank = { category: '', code: '', description: '', specification: '', sheet_note: '', unit: 'each', price_inc: '', covers_qty: '', extra_inc: '', vat_rate: 20, min_charge: '', included: '', not_included: '', guarantee: '', notes: '', no_discount: false, active: true, cost: '', floor_inc: '', floor_extra_inc: '' }
@@ -54,7 +53,7 @@ export default function PriceList() {
     (!q || `${i.description} ${i.specification || ''} ${i.code || ''}`.toLowerCase().includes(q.toLowerCase()))), [items, cat, showInactive, q])
   const unpriced = items.filter((i) => i.active && i.unit_price == null).length
 
-  function printSheet(internal) { const doc = generatePriceSheetPdf({ items, categories: cats, costs, internal }); window.open(URL.createObjectURL(doc.output('blob')), '_blank') }
+  async function printSheet(internal) { const doc = (await import('../../lib/pdf/priceSheetPdf')).generatePriceSheetPdf({ items, categories: cats, costs, internal }); window.open(URL.createObjectURL(doc.output('blob')), '_blank') }
   // Click a price in the table, type the new inc VAT figure, click away. Saved straight to the list.
   async function quickSave(it, patch) {
     const { error } = await supabase.from('pricing_templates').update(patch).eq('id', it.id)

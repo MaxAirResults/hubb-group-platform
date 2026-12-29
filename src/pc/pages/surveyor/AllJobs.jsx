@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import JobCard from '../../components/JobCard'
-import Spinner from '../../components/Spinner'
+import { SkeletonCards } from '../../components/Skeleton'
 import { SURVEYOR_FILTERS } from '../../lib/status'
 import { SearchIcon } from '../../components/icons'
 
@@ -68,9 +68,7 @@ export default function AllJobs() {
       </div>
 
       {loading ? (
-        <div className="flex justify-center pt-10">
-          <Spinner light />
-        </div>
+        <SkeletonCards n={4} />
       ) : error ? (
         <div className="rounded-xl border border-status-declined/30 bg-status-declined/10 p-5 text-center text-sm font-medium text-status-declined">
           Couldn’t load jobs: {error}

@@ -117,6 +117,7 @@ export async function flushOps(supabase) {
     try {
       let r
       if (op.op === 'upsert') r = await supabase.from(op.table).upsert(op.row, { onConflict: op.key || 'id' })
+      else if (op.op === 'update') r = await supabase.from(op.table).update(op.row).eq(op.col, op.val)
       else if (op.op === 'delete') r = await supabase.from(op.table).delete().eq('id', op.id)
       if (r?.error) throw r.error
     } catch (e) {

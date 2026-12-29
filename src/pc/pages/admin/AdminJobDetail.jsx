@@ -5,8 +5,6 @@ import { supabase } from '../../lib/supabase'
 import { buildEmail } from '../../lib/emailTemplates'
 import TaskModal from '../../../components/TaskModal'
 import { useAuth as usePcAuth } from '../../context/AuthContext'
-import { generateReportPdf } from '../../lib/pdf/reportPdf'
-import { generateScopePdf } from '../../lib/pdf/scopePdf'
 import { loadReportPhotos } from '../../lib/pdf/loadReportPhotos'
 import GuaranteePanel from './GuaranteePanel'
 import { customerKey } from '../../../lib/customers'
@@ -90,7 +88,7 @@ export default function AdminJobDetail() {
       (photoR.data ?? []).map(async (p) => {
         const [{ data: thumb }, { data: view }] = await Promise.all([
           supabase.storage.from(BUCKET).createSignedUrl(p.photo_url, 3600, { transform: { width: 400, quality: 55 } }),
-          supabase.storage.from(BUCKET).createSignedUrl(p.photo_url, 3600, { transform: { width: 1600, quality: 75 } }),
+          supabase.storage.from(BUCKET).createSignedUrl(p.photo_url, 3600, { transform: { width: 1200, quality: 70 } }),
         ])
         return { ...p, thumbUrl: thumb?.signedUrl, viewUrl: view?.signedUrl }
       })
@@ -210,14 +208,14 @@ export default function AdminJobDetail() {
       const surveyorName = profilesById[job.assigned_surveyor_id]?.full_name || ''
       const surveyorQualifications = profilesById[job.assigned_surveyor_id]?.qualifications || ''
       const photos = await loadReportPhotos(id)
-      const rdoc = generateReportPdf({ job, survey, photos, surveyorName, surveyorQualifications })
+      const rdoc = (await import('../../lib/pdf/reportPdf')).generateReportPdf({ job, survey, photos, surveyorName, surveyorQualifications })
       const { error: rErr } = await supabase.storage
         .from(BUCKET)
         .upload(`${id}/documents/report-${job.job_number}.pdf`, rdoc.output('blob'), {
           upsert: true, contentType: 'application/pdf',
         })
       if (rErr) throw rErr
-      const sdoc = generateScopePdf({ job, survey, lines, surveyorName })
+      const sdoc = (await import('../../lib/pdf/scopePdf')).generateScopePdf({ job, survey, lines, surveyorName })
       await supabase.storage
         .from(BUCKET)
         .upload(`${id}/documents/scope-${job.job_number}.pdf`, sdoc.output('blob'), {

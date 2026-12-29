@@ -5,7 +5,6 @@ import { useAuth } from '../../../context/AuthContext'
 import Spinner from '../../../components/Spinner'
 import SignaturePad from '../../../components/SignaturePad'
 import { SurveyPhotos } from '../../../components/SurveyPhotos'
-import { generateOrderFormPdf } from '../../../lib/pdf/orderFormPdf'
 import { totalsPence, toPence, gbpP, gbp } from '../../../lib/pricelist'
 
 const BUCKET = 'survey-files'
@@ -86,7 +85,7 @@ export default function OrderForm() {
       const saved = await save({ signed_at: o.signed_at || new Date().toISOString() })
       if (o.customer_type && o.customer_type !== job.customer_type) await supabase.from('survey_jobs').update({ customer_type: o.customer_type }).eq('id', id)
       // the PDF, with the terms page
-      const doc = generateOrderFormPdf({ job, quote, lines, order: saved, surveyorName: profile?.full_name, totals })
+      const doc = (await import('../../../lib/pdf/orderFormPdf')).generateOrderFormPdf({ job, quote, lines, order: saved, surveyorName: profile?.full_name, totals })
       const path = `${id}/documents/order-${saved.order_number}.pdf`
       const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, doc.output('blob'), { upsert: true, contentType: 'application/pdf' })
       if (upErr) throw upErr
@@ -105,7 +104,7 @@ export default function OrderForm() {
   }
   async function preview() {
     setBusy('pdf')
-    try { const saved = await save(); const doc = generateOrderFormPdf({ job, quote, lines, order: saved, surveyorName: profile?.full_name, totals }); window.open(URL.createObjectURL(doc.output('blob')), '_blank') } catch (e) { say(e.message) } finally { setBusy('') }
+    try { const saved = await save(); const doc = (await import('../../../lib/pdf/orderFormPdf')).generateOrderFormPdf({ job, quote, lines, order: saved, surveyorName: profile?.full_name, totals }); window.open(URL.createObjectURL(doc.output('blob')), '_blank') } catch (e) { say(e.message) } finally { setBusy('') }
   }
 
   return (

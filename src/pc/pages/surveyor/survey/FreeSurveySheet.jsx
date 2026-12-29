@@ -1,3 +1,4 @@
+import { queueOp, isNetworkError } from '../../../lib/pricelist'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
@@ -5,7 +6,6 @@ import { useAuth } from '../../../context/AuthContext'
 import Spinner from '../../../components/Spinner'
 import SignaturePad from '../../../components/SignaturePad'
 import { SurveyPhotos, SketchPad } from '../../../components/SurveyPhotos'
-import { generateSurveySheetPdf } from '../../../lib/pdf/surveySheetPdf'
 import { CUSTOMER_TYPES, PROPERTY_TYPES, BUILT, WALLS, NOTICED, CHECKS, CAUSES, OUTCOMES, NEXT_STEPS, SEVERITY, labelsOf } from '../../../lib/surveySheet'
 
 const BUCKET = 'survey-files'
@@ -60,6 +60,7 @@ export default function FreeSurveySheet() {
       ...extra,
     }
     const { error } = await supabase.from('survey_data').update(patch).eq('job_id', id)
+    if (error && isNetworkError(error)) { queueOp({ op: 'update', table: 'survey_data', col: 'job_id', val: id, row: patch }); setSaving('queued'); return }
     setSaving(error ? 'error' : 'saved'); if (error) say(error.message)
   }, [id])
   const queue = (nextSheet, nextRows, extra) => { clearTimeout(timer.current); timer.current = setTimeout(() => flush(nextSheet, nextRows, extra), 600) }
@@ -82,7 +83,7 @@ export default function FreeSurveySheet() {
   const pdf = async (email) => {
     setBusy(email ? 'email' : 'pdf')
     try {
-      const doc = generateSurveySheetPdf({ job, sd: { ...sd, sheet, room_readings: rows }, surveyorName: profile?.full_name })
+      const doc = (await import('../../../lib/pdf/surveySheetPdf')).generateSurveySheetPdf({ job, sd: { ...sd, sheet, room_readings: rows }, surveyorName: profile?.full_name })
       const blob = doc.output('blob')
       const path = `${id}/documents/sheet-${job.job_number}.pdf`
       const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: 'application/pdf' })

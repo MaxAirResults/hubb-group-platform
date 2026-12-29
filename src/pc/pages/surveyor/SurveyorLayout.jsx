@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { flushOps } from '../../lib/pricelist'
+const JOBS_KEY = 'pc.jobs.v1'
+const cachedJobs = () => { try { return JSON.parse(localStorage.getItem(JOBS_KEY) || '[]') } catch { return [] } }
 import { useAuth } from '../../context/AuthContext'
 import { HomeIcon, ListIcon, PersonIcon, CalendarIcon, TagIcon, PhoneIcon } from '../../components/icons'
 import NotificationBell from '../../components/NotificationBell'
@@ -9,8 +12,8 @@ import NotificationBell from '../../components/NotificationBell'
 // Fetches the surveyor's jobs once and shares them with the tabs.
 export default function SurveyorLayout() {
   const { user } = useAuth()
-  const [jobs, setJobs] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [jobs, setJobs] = useState(cachedJobs)
+  const [loading, setLoading] = useState(() => cachedJobs().length === 0)
   const [error, setError] = useState('')
 
   const loadJobs = useCallback(async () => {
@@ -20,10 +23,16 @@ export default function SurveyorLayout() {
       .from('survey_jobs')
       .select('*')
       .order('survey_date', { ascending: true, nullsFirst: false })
-    if (error) setError(error.message)
-    setJobs(data ?? [])
+    if (error) { if (!cachedJobs().length) setError(error.message) }
+    else { setJobs(data ?? []); try { localStorage.setItem(JOBS_KEY, JSON.stringify(data ?? [])) } catch { /* ignore */ } }
     setLoading(false)
   }, [])
+  // Back online: send any saves made with no signal, then refresh the list.
+  useEffect(() => {
+    const up = async () => { try { await flushOps(supabase) } catch { /* ignore */ } loadJobs() }
+    window.addEventListener('online', up)
+    return () => window.removeEventListener('online', up)
+  }, [loadJobs])
 
   useEffect(() => {
     if (user) loadJobs()

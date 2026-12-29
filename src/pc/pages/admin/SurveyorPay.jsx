@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { worksValueExVat, formatGBP } from '../../lib/money'
-import { generatePayStatementPdf } from '../../lib/pdf/payStatementPdf'
 
 // Fallback when a surveyor has no rule saved yet.
 const DEFAULT_RULE = { weekly_rate: 0, per_survey: 150, commission_pct: 5 }
@@ -93,15 +92,15 @@ export default function SurveyorPay() {
   const fmtD = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
   const periodLabel = `${fmtD(from)} – ${fmtD(to)}`
 
-  function downloadSurveys() {
+  async function downloadSurveys() {
     const surveyors = rows.map((r) => ({
       name: r.s.full_name,
       items: [...(r.weeklyPay ? [{ job_number: 'Weekly rate', customer: `${r.weeks} week${r.weeks === 1 ? '' : 's'} × ${formatGBP(r.rule.weekly_rate)}`, date: to }] : []), ...r.surveys.map((j) => ({ job_number: j.job_number, customer: j.customer_name, date: completedByJob[j.id] }))],
       total: r.surveyPay + r.weeklyPay,
     }))
-    generatePayStatementPdf({ kind: 'surveys', periodLabel, surveyors }).save(`survey-fees_${from}_to_${to}.pdf`)
+    (await import('../../lib/pdf/payStatementPdf')).generatePayStatementPdf({ kind: 'surveys', periodLabel, surveyors }).save(`survey-fees_${from}_to_${to}.pdf`)
   }
-  function downloadCommission() {
+  async function downloadCommission() {
     const surveyors = rows.map((r) => ({
       name: r.s.full_name,
       items: r.paid.map((j) => ({
@@ -111,7 +110,7 @@ export default function SurveyorPay() {
       })),
       total: r.commission,
     }))
-    generatePayStatementPdf({ kind: 'commission', periodLabel, surveyors }).save(`commission_${from}_to_${to}.pdf`)
+    (await import('../../lib/pdf/payStatementPdf')).generatePayStatementPdf({ kind: 'commission', periodLabel, surveyors }).save(`commission_${from}_to_${to}.pdf`)
   }
 
   return (

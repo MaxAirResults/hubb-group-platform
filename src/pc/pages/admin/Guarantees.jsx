@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import Spinner from '../../components/Spinner'
-import { generateGuaranteeTermsPdf } from '../../lib/pdf/guaranteeTermsPdf'
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 const BUCKET = 'survey-files'
@@ -64,7 +63,7 @@ export default function Guarantees() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-brand-white">Guarantees</h1>
         <button
-          onClick={() => generateGuaranteeTermsPdf().save('HUBB Guarantee Terms & Conditions v1.0.pdf')}
+          onClick={async () => (await import('../../lib/pdf/guaranteeTermsPdf')).generateGuaranteeTermsPdf().save('HUBB Guarantee Terms & Conditions v1.0.pdf')}
           className="rounded-lg border border-brand-yellow/50 px-3 py-2 text-xs font-bold text-brand-yellow hover:bg-brand-yellow/10"
         >
           📄 Guarantee T&amp;Cs

@@ -97,3 +97,7 @@ Still to do: bulk clean of the past-dated Booked jobs (script ready, needs appro
 
 ## Done 29 Dec (Leak Detection data import)
 December history imported from GHL Invoicing with scripts/backfill-november.py (now takes --from/--to and --hold-pay): 51 invoices, 4 jobs created for customers booked before the webhook, 2 duplicate bookings merged, 36 jobs set to Paid or Awaiting payment with one visit per invoice. Every imported engineer pay line is HELD until the office confirms who did each day: see docs/leak-import-december-review.md (46 items, mostly two-engineer days and materials without receipts). The dead /pay link is no longer written on imported invoices.
+
+## Done 29 Dec (speed round two)
+Survey autosave and the free survey sheet now queue their saves on the phone when there is no signal and send them when it returns (the quote already did). The surveyor's job list is cached on the phone, so Today opens instantly and still shows when offline. Skeleton placeholders instead of spinners on Today, All jobs and the job page. PDF engines load only when a PDF is built: the quote page is 37 KB, the survey sheet 15 KB. Report photos embed at 1200 px, so PDFs are about half the size.
+Still to do: optimistic updates in the office app (writes feel instant), smaller first chunk by trimming the shared index.
