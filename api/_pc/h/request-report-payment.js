@@ -1,5 +1,6 @@
 import { requireUser } from '../lib/supabaseAdmin.js'
 import { requestSurveyPayment } from '../lib/surveyPayment.js'
+import { admin } from '../lib/supabaseAdmin.js'
 
 export const maxDuration = 30
 
@@ -13,7 +14,14 @@ export default async function handler(req, res) {
   try { await requireUser(req.headers.authorization) }
   catch (e) { return res.status(e.status || 401).json({ error: e.message }) }
 
-  const { jobId } = req.body || {}
+  const { jobId, fee_ex_vat, fee_note } = req.body || {}
+  if (jobId && fee_ex_vat !== undefined) {
+    const sb = admin()
+    const { data: cur } = await sb.from('survey_jobs').select('survey_fee_ex_vat, survey_fee_link').eq('id', jobId).maybeSingle()
+    const next = fee_ex_vat === null || fee_ex_vat === '' ? null : Number(fee_ex_vat)
+    const changed = (cur?.survey_fee_ex_vat ?? null) !== next
+    await sb.from('survey_jobs').update({ survey_fee_ex_vat: next, survey_fee_note: fee_note || null, ...(changed && cur?.survey_fee_link ? { survey_fee_link: null, survey_fee_plink_id: null } : {}) }).eq('id', jobId)
+  }
   if (!jobId) return res.status(400).json({ error: 'jobId required' })
 
   try {

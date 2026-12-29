@@ -13,13 +13,14 @@ import { setContactFields, addContactTag, removeContactTag } from './ghl.js'
 import { FIELD, TAG_SURVEY_PAYMENT } from './ghlConfig.js'
 import { alertMax } from './alert.js'
 
-const FEE_INC = '£478.80'
+const STANDARD_FEE = 399
+const gbp = (n) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(Number(n) || 0)
 const first = (n) => (n || '').split(' ')[0] || 'there'
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const htmlBody = (t) => `<div style="font-family:Arial,Helvetica,sans-serif;color:#111;line-height:1.6;font-size:14px">${esc(t).split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')}</div>`
 
 export async function requestSurveyPayment(jobId) {
-  if (!process.env.STRIPE_SECRET_KEY || !process.env.STRIPE_SURVEY_PRICE_ID) throw new Error('Stripe is not configured.')
+  if (!process.env.STRIPE_SECRET_KEY) throw new Error('Stripe is not configured.')
   const sb = admin()
   const { data: job } = await sb.from('survey_jobs').select('*').eq('id', jobId).maybeSingle()
   if (!job) throw new Error('Job not found')
@@ -31,12 +32,19 @@ export async function requestSurveyPayment(jobId) {
     throw new Error('The report PDF has not been generated yet. Open the job so the report builds, then request payment.')
   }
 
+  // The fee: the standard £399 ex VAT unless the office set a different amount on the job.
+  const feeEx = job.survey_fee_ex_vat != null ? Number(job.survey_fee_ex_vat) : STANDARD_FEE
+  const feeInc = Math.round(feeEx * 120) / 100
+  const FEE_INC = gbp(feeInc)
+  if (feeEx <= 0) throw new Error('The survey fee on this job is zero. Mark the fee as paid instead of requesting payment.')
+
   // Create or reuse the per-job payment link.
   let link = job.survey_fee_link
   if (!link) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY)
+    const standard = feeEx === STANDARD_FEE && process.env.STRIPE_SURVEY_PRICE_ID
     const pl = await stripe.paymentLinks.create({
-      line_items: [{ price: process.env.STRIPE_SURVEY_PRICE_ID, quantity: 1 }],
+      line_items: [standard ? { price: process.env.STRIPE_SURVEY_PRICE_ID, quantity: 1 } : { price_data: { currency: 'gbp', unit_amount: Math.round(feeInc * 100), product_data: { name: `Damp survey and report fee - ${job.property_address || job.job_number}` } }, quantity: 1 }],
       metadata: { jobId, job_number: job.job_number || '' },
       payment_intent_data: { metadata: { jobId, job_number: job.job_number || '' } },
     })
@@ -63,7 +71,7 @@ export async function requestSurveyPayment(jobId) {
 
 Your damp survey at ${job.property_address || 'your property'} has now been completed and your report is ready.
 
-To release the report, we require payment of the survey fee of ${FEE_INC} (£399 plus VAT). Payment can be made securely using the link below:
+To release the report, we require payment of the survey fee of ${FEE_INC} (${gbp(feeEx)} plus VAT). Payment can be made securely using the link below:
 
 ${link}
 
@@ -82,14 +90,14 @@ Kind regards,`
   // Raise the survey-fee Xero invoice (best-effort; never blocks the send).
   if (xeroConfigured() && !job.xero_survey_invoice_id) {
     try {
-      const inv = await createSalesInvoice({ customerName: job.customer_name, customerEmail: job.customer_email, customerPhone: job.customer_phone, customerAddress: job.property_address, customerPostcode: job.property_postcode, reference: job.job_number || '', lineDescription: `Damp survey and report, ${job.property_address || 'property'}`, amountExVat: 399, dueInDays: 7 })
+      const inv = await createSalesInvoice({ customerName: job.customer_name, customerEmail: job.customer_email, customerPhone: job.customer_phone, customerAddress: job.property_address, customerPostcode: job.property_postcode, reference: job.job_number || '', lineDescription: `Damp survey and report, ${job.property_address || 'property'}${job.survey_fee_note ? ` (${job.survey_fee_note})` : ''}`, amountExVat: feeEx, dueInDays: 7 })
       await sb.from('survey_jobs').update({ xero_survey_invoice_id: inv.invoiceId, xero_survey_invoice_number: inv.invoiceNumber }).eq('id', jobId)
-      await sb.from('audit_log').insert({ job_id: jobId, user_id: null, action: 'xero_invoice_raised', detail: `Xero survey-fee invoice ${inv.invoiceNumber} raised (£478.80 inc VAT)` })
+      await sb.from('audit_log').insert({ job_id: jobId, user_id: null, action: 'xero_invoice_raised', detail: `Xero survey-fee invoice ${inv.invoiceNumber} raised (${FEE_INC} inc VAT)` })
     } catch (xe) {
       await sb.from('audit_log').insert({ job_id: jobId, user_id: null, action: 'xero_invoice_failed', detail: `Xero survey-fee invoice not raised: ${String(xe.message).slice(0, 180)}` })
       await alertMax(`Xero invoice not raised — ${job.customer_name || 'job'}`, `The survey-fee invoice for ${job.property_address || 'a job'} could not be raised: ${String(xe.message).slice(0, 200)}. The request still went out; raise it manually.`, jobId)
     }
   }
 
-  return { link, channel, customerName: job.customer_name }
+  return { link, channel, customerName: job.customer_name, feeInc }
 }

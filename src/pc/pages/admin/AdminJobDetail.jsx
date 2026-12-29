@@ -339,8 +339,9 @@ export default function AdminJobDetail() {
 
   // Survey complete → email the customer "report ready, pay to receive it" with
   // the Stripe link. On payment, the webhook auto-releases the report.
-  async function requestReportPayment() {
-    if (!window.confirm('Email the customer "your report is ready — pay £478.80 to receive it" with the payment link?\n\n(Use this for customer-pays jobs — skip for insurer-paid ones.)')) return
+  const [feeSheet, setFeeSheet] = useState(false)
+  async function requestReportPayment(feeExVat, feeNote) {
+    setFeeSheet(false)
     setBusy(true)
     setError('')
     try {
@@ -348,7 +349,7 @@ export default function AdminJobDetail() {
       const r = await fetch('/api/pc/request-report-payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` },
-        body: JSON.stringify({ jobId: id }),
+        body: JSON.stringify({ jobId: id, fee_ex_vat: feeExVat, fee_note: feeNote }),
       })
       const j = await r.json()
       if (!r.ok) throw new Error(j.error || 'Could not send.')
@@ -600,7 +601,7 @@ export default function AdminJobDetail() {
               ✉️ Email
             </button>
             <button
-              onClick={requestReportPayment}
+              onClick={() => setFeeSheet(true)}
               disabled={busy}
               className="rounded-lg border border-brand-yellow px-3 py-1.5 text-sm font-bold text-brand-yellow disabled:opacity-40"
               title="Email the customer the report-ready payment request"
@@ -614,15 +615,16 @@ export default function AdminJobDetail() {
         </div>
       </div>
 
+      {feeSheet && <SurveyFeeSheet job={job} onSend={requestReportPayment} onClose={() => setFeeSheet(false)} />}
       {/* Survey fee status — clear at a glance */}
       <div className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${job.survey_fee_paid_at ? 'border-status-approved/40 bg-status-approved/10' : job.report_payment_requested_at ? 'border-brand-yellow/40 bg-brand-yellow/10' : 'border-white/10 bg-white/5'}`}>
         <div className="flex items-center gap-2 text-sm font-semibold">
           {job.survey_fee_paid_at ? (
             <span className="text-status-approved">✅ Survey fee PAID — {new Date(job.survey_fee_paid_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
           ) : job.report_payment_requested_at ? (
-            <span className="text-brand-yellow">⏳ Survey fee AWAITING PAYMENT — requested {new Date(job.report_payment_requested_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+            <span className="text-brand-yellow">⏳ Survey fee {feeLabel(job)} AWAITING PAYMENT — requested {new Date(job.report_payment_requested_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
           ) : (
-            <span className="text-white/60">Survey fee — not requested yet (£478.80 inc VAT)</span>
+            <span className="text-white/60">Survey fee — not requested yet ({feeLabel(job)})</span>
           )}
         </div>
         {!job.survey_fee_paid_at && (
@@ -1429,4 +1431,38 @@ function WorksPhotos({ paths }) {
   const [urls, setUrls] = useState([])
   useEffect(() => { Promise.all(paths.map((p) => supabase.storage.from('survey-files').createSignedUrl(p, 3600).then((r) => r.data?.signedUrl).catch(() => null))).then((r) => setUrls(r.filter(Boolean))) }, [paths])
   return <div className="mt-2 flex flex-wrap gap-2">{urls.map((u, i) => <img key={i} src={u} alt="" className="h-16 w-16 rounded object-cover" />)}</div>
+}
+
+const feeLabel = (job) => { const ex = job.survey_fee_ex_vat != null ? Number(job.survey_fee_ex_vat) : 399; return `£${(ex * 1.2).toFixed(2)} inc VAT${job.survey_fee_ex_vat != null ? `, ${job.survey_fee_note || 'adjusted'}` : ''}` }
+
+// What to charge for the survey fee: the standard £399 + VAT, or a different amount with a reason.
+export function SurveyFeeSheet({ job, onSend, onClose }) {
+  const [mode, setMode] = useState(job.survey_fee_ex_vat != null && Number(job.survey_fee_ex_vat) !== 399 ? 'custom' : 'standard')
+  const [amount, setAmount] = useState(job.survey_fee_ex_vat != null ? String(job.survey_fee_ex_vat) : '')
+  const [note, setNote] = useState(job.survey_fee_note || '')
+  const ex = mode === 'standard' ? 399 : Number(amount) || 0
+  const cls = 'w-full rounded-lg border border-white/15 bg-neutral-900 px-3 py-2 text-sm text-brand-white outline-none focus:border-brand-yellow'
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-xl border border-white/15 bg-neutral-900 p-5" onClick={(e) => e.stopPropagation()}>
+        <h2 className="text-lg font-bold text-brand-white">Request the survey fee</h2>
+        <p className="mt-1 text-sm text-white/60">The customer gets "your report is ready" with a payment link for the amount below. Skip this for insurer-paid jobs.</p>
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button onClick={() => setMode('standard')} className={`rounded-xl px-3 py-3 text-sm font-bold ${mode === 'standard' ? 'bg-brand-yellow text-brand-black' : 'bg-white/10 text-white/70'}`}>Standard £399 + VAT</button>
+          <button onClick={() => setMode('custom')} className={`rounded-xl px-3 py-3 text-sm font-bold ${mode === 'custom' ? 'bg-brand-yellow text-brand-black' : 'bg-white/10 text-white/70'}`}>Different amount</button>
+        </div>
+        {mode === 'custom' && (
+          <div className="mt-3 space-y-2">
+            <label className="block text-xs text-white/60">Amount ex VAT (£)<input type="number" inputMode="decimal" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${cls} mt-1`} autoFocus /></label>
+            <label className="block text-xs text-white/60">Reason (goes on the Xero invoice line)<input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Returning customer discount" className={`${cls} mt-1`} /></label>
+          </div>
+        )}
+        <p className="mt-3 text-sm text-white/80">Customer pays <b className="text-brand-white">£{(ex * 1.2).toFixed(2)}</b> inc VAT{job.survey_fee_link && ((job.survey_fee_ex_vat ?? 399) !== ex) ? '. The old payment link will be replaced.' : ''}</p>
+        <div className="mt-5 flex gap-3">
+          <button onClick={onClose} className="flex-1 rounded-xl border border-white/20 py-2.5 text-sm font-semibold text-brand-white">Cancel</button>
+          <button disabled={ex <= 0} onClick={() => onSend(mode === 'standard' ? null : ex, mode === 'standard' ? null : note)} className="flex-1 rounded-xl bg-brand-yellow py-2.5 text-sm font-bold text-brand-black disabled:opacity-40">Send request</button>
+        </div>
+      </div>
+    </div>
+  )
 }
