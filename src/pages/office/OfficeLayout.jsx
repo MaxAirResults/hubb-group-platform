@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useDivision } from '../../context/DivisionContext'
@@ -8,9 +8,11 @@ import { ClockIcon, TagIcon, GridIcon, BoltIcon, ListIcon, CalendarIcon, PoundIc
 import NotificationBell from '../../components/NotificationBell'
 import AssistantDrawer from '../../components/AssistantDrawer'
 import { isWorks } from '../../lib/status'
+import { apiCall } from '../../lib/api'
 
 const NAV = [
   { to: '/office', end: true, label: 'Dashboard', icon: GridIcon },
+  { to: '/office/todo', label: 'To do', icon: ClockIcon, badge: 'todo' },
   { to: '/office/board', label: 'Job board', icon: BoltIcon },
   { to: '/office/jobs', label: 'All jobs', icon: ListIcon },
   { to: '/office/schedule', label: 'Schedule', icon: CalendarIcon },
@@ -32,6 +34,7 @@ const NAV = [
 // sit under their own heading; the works pages under another; company items last.
 const PC_NAV = [
   { to: '/office/surveys', end: true, label: 'Overview', icon: GridIcon },
+  { to: '/office/todo', label: 'To do', icon: ClockIcon, badge: 'todo' },
   { to: '/office/surveys/free', label: 'Free surveys', icon: SparkIcon },
   { to: '/office/surveys/paid', label: 'Paid surveys', icon: FileIcon },
   { to: '/office/surveys/works', label: 'Remedial works', icon: BoltIcon },
@@ -48,6 +51,12 @@ export default function OfficeLayout() {
   const { division, isAll, role, isGroupOwner } = useDivision()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [todoCount, setTodoCount] = useState(null)
+  useEffect(() => {
+    if (!['admin', 'manager'].includes(role) && !isGroupOwner) return
+    const load = () => apiCall(`/api/pc/todo${isAll ? '' : `?division_id=${division?.id}`}`, { method: 'GET' }).then((r) => setTodoCount((r.items || []).filter((i) => ['overdue', 'today'].includes(i.severity)).length)).catch(() => {})
+    load(); const t = setInterval(load, 5 * 60000); return () => clearInterval(t)
+  }, [division?.id, isAll, role, isGroupOwner])
 
   const allowed = (n) => (!n.admin || role === 'admin') && (!n.owner || isGroupOwner) && (!n.works || isAll || isWorks(division?.slug))
   const items = NAV.filter(allowed)
@@ -81,7 +90,8 @@ export default function OfficeLayout() {
                         `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                           isActive ? 'accent-bg text-black' : 'text-white/70 hover:bg-white/5 hover:text-white'}`}>
                       <Icon width="18" height="18" />
-                      {n.label}
+                      <span className="flex-1">{n.label}</span>
+                      {n.badge === 'todo' && todoCount > 0 && <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">{todoCount}</span>}
                     </NavLink>
                   )
                 })}

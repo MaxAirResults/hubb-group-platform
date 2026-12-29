@@ -64,6 +64,13 @@ export default async function handler(req, res) {
       const out = await askAssistant({ text: String(req.query.q || "What's on today?"), userId: 'cutover-test', who: 'the system check', divisionIds: null, divisionName: null, pcDivisionId: pc?.id || null, reset: true })
       return res.status(200).json(out)
     }
+    if (action === 'todo-test') {
+      const { computeTodo } = await import('../../_lib/todo.js')
+      const items = await computeTodo(admin(), {})
+      const by = {}; for (const i of items) by[i.kind] = (by[i.kind] || 0) + 1
+      const sev = {}; for (const i of items) sev[i.severity] = (sev[i.severity] || 0) + 1
+      return res.status(200).json({ total: items.length, by_kind: by, by_severity: sev, value: items.reduce((t, i) => t + (i.value || 0), 0), sample: items.slice(0, 8).map((i) => `${i.severity} | ${i.title} | ${i.customer} | due ${i.due}`) })
+    }
     return res.status(400).json({ error: 'Unknown action' })
   } catch (e) { return res.status(500).json({ error: e.message }) }
 }

@@ -19,6 +19,7 @@ import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import OfficeLayout from './pages/office/OfficeLayout'
 import Dashboard from './pages/office/Dashboard'
+import Todo from './pages/office/Todo'
 import Board from './pages/office/Board'
 import Jobs from './pages/office/Jobs'
 import NewJob from './pages/office/NewJob'
@@ -67,6 +68,7 @@ export default function App() {
 
             <Route path="/office" element={<ProtectedRoute allow={OFFICE}><OfficeLayout /></ProtectedRoute>}>
               <Route index element={<Dashboard />} />
+              <Route path="todo" element={<Todo />} />
               <Route path="board" element={<Board />} />
               <Route path="jobs" element={<Jobs />} />
               <Route path="jobs/new" element={<NewJob />} />
