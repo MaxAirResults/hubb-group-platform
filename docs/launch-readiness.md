@@ -90,3 +90,7 @@ Items 1-5, 7-11 fixed (migrations 038-040, headers, lhr1, Xero state, Stripe sig
 ## Done 29 Dec (speed)
 Code-split by page (entry 268 KB, 86 KB gzip; was 1.9 MB). Installable app: manifest linked, Apple meta, precached shell service worker (push kept). Realtime channel replaces the 30-second poll; one coalesced reload; focus refresh only after a minute away. Signed photo URLs cached. Property Care section renders from the last data instantly and refreshes behind. Customer page fetches only its own records. Functions in London. Measured on the live site: page load 589 ms, 211 KB transferred.
 Still to do: offline survey drafts, optimistic updates and skeletons, smaller PDF embeds, dynamic import of the PDF engines inside pages.
+
+## Done 29 Dec (Leak Detection)
+Close job with a reason (completed in GHL / no show / booked in error / customer cancelled) from the office job page; new Closed stage. Dead Raise invoice and Send to customer buttons removed; the dead public pay link is no longer written on invoices (GHL sends its own). Dashboard surveys snapshot bug and Divisions await bug fixed. Engineer alert emails now have a switch in Settings. GHL job-description field ids read from the division's GHL config with the old ids as fallback. Notifications on/off card for engineers (Profile) and the office (Settings). README updated.
+Still to do: bulk clean of the past-dated Booked jobs (script ready, needs approval), CSV import for leak history, hardcoded ids into config for Drainage when it starts.
