@@ -101,3 +101,7 @@ December history imported from GHL Invoicing with scripts/backfill-november.py (
 ## Done 29 Dec (speed round two)
 Survey autosave and the free survey sheet now queue their saves on the phone when there is no signal and send them when it returns (the quote already did). The surveyor's job list is cached on the phone, so Today opens instantly and still shows when offline. Skeleton placeholders instead of spinners on Today, All jobs and the job page. PDF engines load only when a PDF is built: the quote page is 37 KB, the survey sheet 15 KB. Report photos embed at 1200 px, so PDFs are about half the size.
 Still to do: optimistic updates in the office app (writes feel instant), smaller first chunk by trimming the shared index.
+
+## Done 29 Dec (branding and domain)
+app.hubbgroupltd.co.uk attached to the Vercel project and set as the production alias (the vercel.app address keeps working). DNS at LiveDNS still needs the CNAME. Emailed links read PUBLIC_APP_URL (to set once the domain resolves). Page titles per area. Install guide for the team: docs/install-guide.md. Icons: yellow H on black (maskable variant skipped, no image library on this Mac).
+After DNS: add the domain to Supabase Auth redirect URLs, set PUBLIC_APP_URL, add the Xero redirect URI for the new domain.
