@@ -34,7 +34,11 @@ export default function Integrations() {
 function Panel({ division, rows }) {
   const [note, setNote] = useState('')
   const [emailForm, setEmailForm] = useState(false)
+  const pc = division.slug === 'property_care'
   const toggle = async (r) => {
+    // Property Care's Xero connection lives in the surveys section (ported from the survey app).
+    if (pc && r.provider === 'xero') { window.location.assign('/office/surveys/settings'); return }
+    if (pc && r.provider === 'stripe') { setNote('Stripe for Property Care is connected through the server keys and is already live for survey fees, deposits and balances.'); return }
     if (r.provider === 'email') {
       if (r.connected) { try { await apiCall('/api/connect-email', { method: 'DELETE', body: { division_id: division.id } }); await loadAll() } catch (e) { setNote(e.message) } }
       else setEmailForm(true)
@@ -57,7 +61,7 @@ function Panel({ division, rows }) {
                 {meta.label} {r.connected ? <Pill tone="green">Connected</Pill> : <Pill tone="amber">Not connected</Pill>}
               </p>
               <p className="mt-0.5 text-xs text-white/45">{meta.blurb}</p>
-              <p className="mt-1 text-[11px] text-white/35">{r.connected ? r.account : r.note}</p>
+              <p className="mt-1 text-[11px] text-white/35">{r.connected ? r.account : pc && r.provider === 'xero' ? 'Connect under Surveys → Survey settings → Accounting (Xero)' : pc && r.provider === 'stripe' ? 'Live via the server keys' : r.note}</p>
             </div>
             <Button variant="ghost" size="sm" onClick={() => toggle(r)}>
               {r.connected ? 'Disconnect' : 'Connect'}

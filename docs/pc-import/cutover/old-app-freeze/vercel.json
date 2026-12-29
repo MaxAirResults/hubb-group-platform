@@ -1,0 +1,48 @@
+{
+  "redirects": [
+    {
+      "source": "/api/stripe-webhook",
+      "destination": "https://hubb-group-platform.vercel.app/api/pc/stripe-webhook",
+      "statusCode": 307
+    },
+    {
+      "source": "/api/ghl-webhook",
+      "destination": "https://hubb-group-platform.vercel.app/api/pc/ghl-webhook",
+      "statusCode": 307
+    },
+    {
+      "source": "/api/agent-command",
+      "destination": "https://hubb-group-platform.vercel.app/api/pc/agent-command",
+      "statusCode": 307
+    },
+    {
+      "source": "/api/xero-callback",
+      "destination": "https://hubb-group-platform.vercel.app/api/pc/xero-callback",
+      "statusCode": 307
+    },
+    {
+      "source": "/admin/job/:id",
+      "destination": "https://hubb-group-platform.vercel.app/office/surveys/job/:id",
+      "permanent": true
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "https://hubb-group-platform.vercel.app/office/surveys/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/surveyor/:path*",
+      "destination": "https://hubb-group-platform.vercel.app/pc/surveyor/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/(.*)",
+      "destination": "https://hubb-group-platform.vercel.app/",
+      "permanent": true
+    }
+  ],
+  "buildCommand": "echo static",
+  "outputDirectory": "public",
+  "framework": null,
+  "installCommand": "echo none"
+}
