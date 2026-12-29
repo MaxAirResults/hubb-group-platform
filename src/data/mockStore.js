@@ -547,4 +547,3 @@ export async function submitWorksDay(job_id, form, byId) {
   const v = { id: uid(), job_id, division_id: j.division_id, profile_id: byId, day_no: visits.length + 1, date: today, arrived_at: form.arrived_at || '08:00', left_at: form.left_at || nowHHMM(), hours: Number(form.hours) || 0, ooh_hours: 0, tracer_bottles: 0, summary: form.summary, percent_complete: complete ? 100 : Number(form.percent) || 0, continues: !complete, submitted_at: new Date().toISOString() }
   commit({ ...state, visits: [...state.visits, v], time_entries: state.time_entries.map((t) => (t.job_id === job_id && t.profile_id === byId && !t.end ? { ...t, end: v.left_at, hours: v.hours, visit_id: v.id } : t)), jobs: state.jobs.map((x) => (x.id === job_id ? { ...x, percent_complete: v.percent_complete, status: complete ? 'works_complete' : 'in_progress' } : x)) })
 }
-export async function syncFromSurveyApp() { return { ok: true, created: 0, demo: true } }

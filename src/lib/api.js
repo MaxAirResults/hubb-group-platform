@@ -6,8 +6,14 @@ import { supabase, isSupabaseConfigured } from './supabase'
 export async function openPdf(path, fallback) {
   if (!isSupabaseConfigured) { if (fallback) window.open(fallback, '_blank'); return }
   const { data: { session } } = await supabase.auth.getSession()
-  const url = `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(session?.access_token || '')}`
-  window.open(url, '_blank', 'noopener')
+  // Open the tab first (Safari blocks windows opened after an await), then stream the PDF into it.
+  const tab = window.open('', '_blank')
+  try {
+    const r = await fetch(path, { headers: { Authorization: `Bearer ${session?.access_token || ''}` } })
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Could not build the PDF (${r.status})`)
+    const url = URL.createObjectURL(await r.blob())
+    if (tab) tab.location.href = url; else window.open(url, '_blank', 'noopener')
+  } catch (e) { if (tab) tab.close(); if (fallback) window.open(fallback, '_blank'); else alert(e.message) }
 }
 // Call one of our serverless endpoints as the signed-in user.
 export async function apiCall(path, { method = 'POST', body } = {}) {

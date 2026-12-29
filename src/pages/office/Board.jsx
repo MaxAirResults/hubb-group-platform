@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useStore, setStage, syncFromSurveyApp } from '../../data/store'
+import { useStore, setStage } from '../../data/store'
 import { jobsIn, personById, invoicesFor, invoiceTotals, isContinuing, visitsFor } from '../../data/queries'
 import { useDivision } from '../../context/DivisionContext'
 import { useAuth } from '../../context/AuthContext'
@@ -31,12 +31,10 @@ export default function Board() {
   const jobs = jobsIn(s, division.id)
   const stages = boardStages(division.slug)
   const [dispatching, setDispatching] = useState(null)
-  const [syncing, setSyncing] = useState(false)
 
   return (
     <>
-      <PageHeader title="Job board" subtitle={`${division.name} - ${jobs.length} jobs`}
-        actions={isWorks(division.slug) && <Button size="sm" variant="subtle" disabled={syncing} onClick={async () => { setSyncing(true); try { const r = await syncFromSurveyApp(); window.alert(`${r.created?.length || 0} new from the survey app${r.wrote_back?.length ? `, ${r.wrote_back.length} stage${r.wrote_back.length === 1 ? '' : 's'} written back` : ''}`) } catch (e) { window.alert(e.message) } finally { setSyncing(false) } }}>{syncing ? 'Syncing…' : 'Sync from survey app'}</Button>} />
+      <PageHeader title="Job board" subtitle={`${division.name} - ${jobs.length} jobs`} />
       <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex gap-3" style={{ minWidth: stages.length * 236 }}>
           {stages.map((st) => {

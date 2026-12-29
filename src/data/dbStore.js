@@ -56,9 +56,12 @@ async function signedUrls(paths) {
 export async function loadAll() {
   const [divisions, people, members, jobs, reports, invoices, rates, integrations, activity, time_entries, materials, pay_items, messages, photos, notes, visits, timesheets] =
     await Promise.all([
-      sel('divisions'), sel('profiles'), sel('division_members'), sel('jobs'), sel('leak_reports'), sel('invoices'), sel('rate_cards'),
+      sel('divisions'), sel('profiles', 'id, full_name, email, phone, active, created_at, is_group_owner, last_division_id, qualifications'), sel('division_members'), sel('jobs'), sel('leak_reports'), sel('invoices'), sel('rate_cards'),
       sel('division_integration_status'), sel('activity'), sel('time_entries'), sel('materials'), sel('pay_items'), sel('messages'), sel('report_photos'), sel('notes'), sel('visits'), sel('timesheets'),
     ])
+  // Pay columns come from a view only owner/admins can read; others see nulls.
+  const pay = Object.fromEntries((await sel('profiles_pay')).map((x) => [x.id, x]))
+  for (const p of people) { p.pay_type = pay[p.id]?.pay_type ?? null; p.day_rate = pay[p.id]?.day_rate ?? null }
   const urls = await signedUrls([...photos.map((p) => p.path), ...reports.map((r) => r.engineer_signature_path)])
   const name = (id) => people.find((p) => p.id === id)?.full_name
   state = {
@@ -449,7 +452,10 @@ export const submitSheet = (job_id, sheet, byId) => after(async () => {
   const otherPays = state.pay_items.filter((p) => p.visit_id === visit_id && p.profile_id !== byId)
   if (!otherPays.some((p) => p.status !== 'held')) {
     for (const op of otherPays) await supabase.from('pay_items').delete().eq('id', op.id)
-    const helperPerson = helper_id ? person(helper_id) : null
+    let helperPerson = helper_id ? person(helper_id) : null
+    // An engineer lead cannot see colleagues' rates in the store; ask the database for this one helper.
+    let helperPay0 = helperPerson && helperPerson.pay_type ? helperPerson : null
+    if (helper_id && !helperPay0) { const { data: hp } = await supabase.rpc('helper_pay', { p_profile: helper_id }); const row = Array.isArray(hp) ? hp[0] : hp; helperPerson = { ...(helperPerson || {}), pay_type: row?.pay_type || 'share', day_rate: row?.day_rate ?? null } }
     const dayRate = helperPerson?.pay_type === 'day_rate'
     const extras = helper_id ? computePay(d, { hours: 0, hourly: 0, gas: gasTotal * (helper_gas_pct / 100), materials_cost: costOf(helper_id) }) : null
     const helperPay = !helper_id ? null : dayRate
@@ -771,11 +777,3 @@ export const submitWorksDay = (job_id, form, byId) => after(async () => {
   await log(job_id, d.id, byId, `Day ${day_no} logged - ${hours} hr, ${complete ? 'job complete' : `${percent}% done`}${mats.length ? `, ${mats.length} material${mats.length === 1 ? '' : 's'} bought` : ''}${form.helper_id ? ` + ${whoName(form.helper_id)}` : ''}`)
 })
 // Pull accepted quotes in from the survey app now, rather than waiting for the half-hourly sync.
-export async function syncFromSurveyApp() {
-  const { data: { session } } = await supabase.auth.getSession()
-  const r = await fetch('/api/pc-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` } })
-  const out = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(out.error || `Sync failed (${r.status})`)
-  await loadAll()
-  return out
-}

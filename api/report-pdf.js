@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   const bySecret = process.env.CRON_SECRET && req.query?.secret === process.env.CRON_SECRET
   if (!bySecret) {
     let caller
-    try { caller = await requireUser(req.headers.authorization || `Bearer ${req.query?.token || ''}`) } catch (e) { return res.status(e.status || 401).json({ error: e.message }) }
+    try { caller = await requireUser(req.headers.authorization) } catch (e) { return res.status(e.status || 401).json({ error: e.message }) }
     const { data: job } = await admin().from('jobs').select('division_id, assigned_to').eq('id', jobId).maybeSingle()
     if (!job) return res.status(404).json({ error: 'Job not found' })
     const staff = caller.profile?.is_group_owner || caller.memberships.some((m) => m.division_id === job.division_id && ['admin', 'manager'].includes(m.role))

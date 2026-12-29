@@ -9,7 +9,6 @@ import { formatGBP } from '../lib/money'
 import { Card, Button, Pill, KV } from './ui'
 import { Field, Select, TextInput } from './form'
 
-const PC_APP = 'https://hubb-survey.vercel.app'
 
 // The office's view of a works job: who owns it, when it runs, what is next,
 // the scope, the materials to get, and the crew's day-by-day log.
@@ -64,7 +63,7 @@ export default function WorksPanel({ job, division, isAdmin, onBook }) {
           <KV label="Works value ex VAT"><span className="text-lg font-extrabold tabular text-white">{formatGBP(job.works_value ?? scopeValue(job.scope))}</span></KV>
         </div>
         <p className="mt-3 text-[11px] text-white/35">
-          {job.pc_job_id ? <>From the survey app{job.pc_quote_number ? `, quote ${job.pc_quote_number}` : ''} · <a href={`${PC_APP}/admin/job/${job.pc_job_id}`} target="_blank" rel="noreferrer" className="accent hover:underline">open there</a> for the survey, quote, deposit and balance invoices. Stage changes here show in its pipeline within the half hour.</> : 'Booked by hand - not linked to a survey-app job. Invoicing is done in the survey app or Xero.'}
+          {job.pc_job_id ? <>From a survey{job.pc_quote_number ? `, quote ${job.pc_quote_number}` : ''} · <a href={`/office/surveys/job/${job.pc_job_id}`} className="accent hover:underline">open the survey job</a> for the sheet, quote, deposit and balance invoices. Stage changes here update the survey and its GHL card.</> : 'Booked by hand - not linked to a survey. Invoicing is done through Xero from the survey job.'}
         </p>
       </Card>
 

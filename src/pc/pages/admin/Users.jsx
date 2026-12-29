@@ -151,7 +151,7 @@ function ResetPwModal({ target, onClose, onError }) {
       const j = await res.json().catch(() => ({}))
       if (!res.ok) {
         throw new Error(j.error || (res.status === 404
-          ? 'This runs on the live site — open hubb-survey.vercel.app, not localhost.'
+          ? 'This runs on the live site, not localhost.'
           : `Failed (${res.status}).`))
       }
       setDone(true)
@@ -230,7 +230,7 @@ function InviteModal({ onClose, onDone, onError }) {
         throw new Error(
           j.error ||
             (res.status === 404
-              ? 'Add-users runs on the live site — open hubb-survey.vercel.app, not localhost.'
+              ? 'Add-users runs on the live site, not localhost.'
               : `Failed (${res.status}).`)
         )
       }
