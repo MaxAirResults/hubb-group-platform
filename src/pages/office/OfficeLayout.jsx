@@ -48,9 +48,9 @@ const PC_NAV = [
 const PC_COMPANY = ['/office/team', '/office/insights', '/office/divisions']
 
 export default function OfficeLayout() {
-  useEffect(() => { document.title = `HUBB Group · ${division?.name || 'Office'}` }, [division?.name])
   const { profile, signOut } = useAuth()
   const { division, isAll, role, isGroupOwner } = useDivision()
+  useEffect(() => { document.title = `HUBB Group · ${division?.name || 'Office'}` }, [division?.name])
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [todoCount, setTodoCount] = useState(null)
