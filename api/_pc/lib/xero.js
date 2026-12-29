@@ -73,6 +73,14 @@ async function saveTokens(tokens, extra = {}) {
     ...extra,
   }
   await sb.from('app_integrations').upsert(row, { onConflict: 'provider' })
+  // One truth for "is Xero connected": mirror onto the division's integrations row,
+  // which the Connections tab reads.
+  try {
+    const { data: d } = await sb.from('divisions').select('id').eq('slug', 'property_care').single()
+    const { data: cur } = await sb.from('app_integrations').select('tenant_id, tenant_name').eq('provider', PROVIDER).maybeSingle()
+    if (d) await sb.from('division_integrations').upsert({ division_id: d.id, provider: 'xero', access_token: row.access_token, refresh_token: row.refresh_token, expires_at: row.expires_at,
+      external_id: cur?.tenant_id || null, external_name: cur?.tenant_name || 'Xero', updated_at: row.updated_at }, { onConflict: 'division_id,provider' })
+  } catch { /* status display only */ }
   return row
 }
 
