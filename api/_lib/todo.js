@@ -120,7 +120,9 @@ export async function computeTodo(sb, { divisionIds = null } = {}) {
         if (!lv || daysSince(lv) >= 2) push({ ...base, id: `works_nolog:${j.id}`, kind: 'works_nolog', title: 'Works in progress, no day logged', detail: lv ? `Last day logged ${lv}` : 'No days logged at all', due: today(), severity: 'today' })
       }
     } else {
-      if (j.status === 'booked' && j.scheduled_date && j.scheduled_date < addDays(Date.now(), -1))
+      // "Booked" with the date gone: if it has been invoiced it was done, just never moved; only flag the rest.
+      const invoiced = (invoices || []).some((i) => i.job_id === j.id && i.status !== 'draft')
+      if (j.status === 'booked' && j.scheduled_date && j.scheduled_date < addDays(Date.now(), -1) && !invoiced)
         push({ ...base, id: `leak_close:${j.id}`, kind: 'leak_close', title: 'Booked date passed, job not closed off', detail: `Was booked for ${j.scheduled_date}. Mark it done, re-book or cancel`, due: j.scheduled_date, age_days: daysSince(j.scheduled_date) })
     }
   }
