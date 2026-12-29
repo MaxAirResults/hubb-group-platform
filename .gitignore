@@ -9,3 +9,4 @@ supabase/FIRST-LOGIN.txt
 supabase/GHL-WEBHOOK-URL.txt
 livestate.json
 docs/pc-import/cutover/.ghl-webhook-secret
+docs/pc-import/cutover/.agent-cmd-secret

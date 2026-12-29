@@ -61,7 +61,7 @@ export const SURVEY_CALENDARS = [
 ]
 // Until the old survey app is retired it still owns the paid calendars; this
 // app only syncs the free one, so no booking ends up as two jobs. Flip at cutover.
-export const FREE_ONLY_UNTIL_CUTOVER = true
+export const FREE_ONLY_UNTIL_CUTOVER = false
 
 // WhatsApp template names (created by Max in GHL). Used by the template send.
 export const WA_TEMPLATE = {
