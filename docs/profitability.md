@@ -102,4 +102,4 @@ Process, not code: the quote-revival week, the 12 fee requests, the 11 deposits,
 - Deposits (item 5): ignore in the app for now, many were taken another way.
 - Build E done: a leak report that says remedial works or drying are required creates a To do for the office ("Follow-on works to arrange"), notifies office and owner, tags the GHL contact follow-on-works.
 - Quote revival week from 5 Jan is manual, using Quotes to close.
-- Still open for a yes/no: A (surveyed-not-quoted column), C (reissue expired quote), D (fee link at booking), F (gas / out-of-hours billing check), G (GHL config).
+- Max, 31 Dec: leave A, C and D for now. F built: the leak job sheet checks tracer gas (report says used, no gas line) and out-of-hours (left after 5pm, no rate-2 line) before submit; the engineer adds the line with one tap or submits without, which writes 'Engineer confirmed no … charge' into the invoice notes so responsibility is theirs. G (GHL config) still open.

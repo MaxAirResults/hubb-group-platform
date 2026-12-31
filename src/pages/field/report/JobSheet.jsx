@@ -152,11 +152,29 @@ export default function JobSheet() {
   const custVat = custSub * ((division?.vat_rate ?? 20) / 100)
   const invoicesToday = daily || complete
 
+  // Billing check: the engineer owns getting every chargeable line on the sheet.
+  // Gas used on the report with no gas line, or time after 5pm with no out-of-hours line, needs a deliberate yes.
+  const [confirmSkip, setConfirmSkip] = useState(null)
+  const billingGaps = () => {
+    const gaps = []
+    const usedGas = dayNo === 1 ? (report?.methods || []).includes('tracer_gas') : false
+    if (usedGas && !(bottles > 0)) gaps.push({ key: 'gas', text: 'The report says tracer gas was used, but there is no tracer gas line on this sheet.', add: () => setF((x) => ({ ...x, lines: [...x.lines, { kind: 'gas', qty: 1, price: gas }] })) })
+    const leftMin = f.left_at ? Number(f.left_at.slice(0, 2)) * 60 + Number(f.left_at.slice(3, 5)) : 0
+    if (leftMin > 17 * 60 && !(oohHours > 0)) {
+      const after = Math.round(((leftMin - 17 * 60) / 60) * 2) / 2
+      gaps.push({ key: 'ooh', text: `You left at ${f.left_at}. Time after 5pm is out of hours (rate 2), but there is no out-of-hours line.`, add: () => setF((x) => ({ ...x, lines: [...x.lines, { kind: 'r2', qty: Math.max(0.5, after), price: oohRate }] })) })
+    }
+    return gaps
+  }
   const submit = async () => {
+    const gaps = billingGaps()
+    if (gaps.length && !confirmSkip) { setConfirmSkip(gaps); return }
     setBusy(true); setError('')
     try {
+      const skipped = confirmSkip ? confirmSkip.map((g) => g.key === 'gas' ? 'tracer gas' : 'out-of-hours').join(' and ') : ''
       await submitSheet(job.id, {
-        ...f, visit_id: editing?.id || null, complete, hours: stdHours, ooh_hours: oohHours,
+        ...f, visit_id: editing?.id || null,
+        office_notes: [f.office_notes, skipped ? `Engineer confirmed no ${skipped} charge on this sheet.` : null].filter(Boolean).join(' '), complete, hours: stdHours, ooh_hours: oohHours,
         tracer_bottles: bottles, tracer_price: gasLine ? gasLine.price : '',
         helper_hours: helperHours, helper_ooh_hours: helperOoh,
         materials: mats.map((m) => ({ description: m.description, supplier: m.supplier, qty: m.qty, unit_cost: m.price, paid_by: m.paid_by })),
@@ -322,6 +340,14 @@ export default function JobSheet() {
 
       <div className="fixed inset-x-0 bottom-0 flex gap-3 border-t border-white/10 bg-black px-4 py-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}>
         <Button variant="ghost" className="flex-1" onClick={() => navigate(back)}>Cancel</Button>
+        {confirmSkip && (
+          <div className="mb-3 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">
+            <p className="font-bold">Before you submit</p>
+            {confirmSkip.map((g) => <div key={g.key} className="mt-2 flex flex-wrap items-center justify-between gap-2"><span>{g.text}</span><button type="button" onClick={() => { g.add(); setConfirmSkip(null) }} className="rounded-lg bg-amber-300 px-3 py-1.5 text-xs font-bold text-black">Add the line</button></div>)}
+            <p className="mt-3 text-xs text-amber-100/80">Submitting without them puts your name against it on the invoice notes.</p>
+            <div className="mt-2 flex gap-2"><button type="button" onClick={() => setConfirmSkip(null)} className="flex-1 rounded-lg border border-white/20 py-2 text-xs font-semibold text-white">Go back</button><button type="button" onClick={submit} className="flex-1 rounded-lg bg-white/10 py-2 text-xs font-semibold text-white">Submit without them</button></div>
+          </div>
+        )}
         <Button className="flex-[2]" disabled={!ok || busy} onClick={submit}>
           {busy ? 'Submitting…' : editing ? 'Update job sheet' : continuing ? `Submit - return ${fmtDay(f.next_date).toLowerCase()}` : 'Submit job sheet'}
         </Button>
