@@ -1,4 +1,6 @@
-# Next steps (written 29 Dec 2026, late)
+# Next steps (written 29 Dec 2026, late; updated 31 Dec)
+
+**Launch: everyone at once on Monday 4 January 2027.** No pilot. Install guide goes out the Friday before.
 
 Where we are: platform live at https://hubb-group-platform.vercel.app (and app.hubbgroupltd.co.uk once DNS is in).
 Security fixed, speed fixed, Leak Detection December history imported (pay held), GHL reshaped, customer page, price sheet,
@@ -15,7 +17,7 @@ Full detail: docs/launch-readiness.md. Framework: docs/sales-process/framework.m
 5. **GHL**: edit workflow "New Workflow : 1791906425995" webhook action: header `x-agent-secret` = value in
    `docs/pc-import/cutover/.agent-cmd-secret`, remove `?secret=` from the URL. (Low priority.)
 6. **Push to GitHub** whenever a terminal is open: `git push origin HEAD && git branch -f main combine-survey-app && git push origin main`.
-7. **Pick the pilot three**: one office admin, one surveyor, one engineer. Install from docs/install-guide.md.
+7. ~~Pilot~~ Max decided everyone goes live together on 4 Jan 2027. Send docs/install-guide.md to all 13 on 2 Jan; 20-minute install session on the Monday morning; 9 people need a password reset first (Terry, Graham, Harvey, Freddie, Luke, Arron never signed in; Lewis, Francesca, Ali, Dean, Charlie last in November).
 8. **Office**: work through docs/leak-import-december-review.md to confirm who did each flagged day, then release held pay.
 9. **Decide** the date engineers stop invoicing in GHL and use the app job sheet; name surveyors 2-4 for the free survey round robin.
 10. **Data input**: anything still on paper or in GHL only (customer details, open quotes not in the app) goes in through the app:

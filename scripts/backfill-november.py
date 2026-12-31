@@ -25,7 +25,8 @@ Dry run by default: prints the plan and writes nothing.
 import os, sys, json, re, datetime, pathlib, urllib.request, urllib.parse, collections
 
 APPLY = '--apply' in sys.argv
-HOLD = '--hold-pay' in sys.argv   # create every pay item as 'held' so nothing is payable until the office has checked who did each day
+HOLD = '--hold-pay' in sys.argv
+NOPAY = '--no-pay' in sys.argv   # history: jobs, visits and invoices only, no pay items (already paid out long ago)   # create every pay item as 'held' so nothing is payable until the office has checked who did each day
 # Date range: --from YYYY-MM-DD --to YYYY-MM-DD (TO exclusive). Defaults to November 2026, the first backfill.
 def _arg(flag, default):
     return sys.argv[sys.argv.index(flag) + 1] if flag in sys.argv and sys.argv.index(flag) + 1 < len(sys.argv) else default
@@ -83,7 +84,7 @@ invoices, off = [], 0
 while True:
     d = http(f"{B}/invoices/?altId={LOC}&altType=location&limit=100&offset={off}", headers=G); page = d.get('invoices', [])
     invoices += page; off += 100
-    if not page or off >= min(d.get('total', 0), 500): break
+    if not page or off >= d.get('total', 0): break
 invoices = [i for i in invoices if FROM <= (i.get('issueDate') or '')[:10] < TO and i.get('status') not in ('void', 'draft', 'deleted')]
 invoices.sort(key=lambda i: (i.get('issueDate', ''), i.get('invoiceNumber', '')))
 cals = [c for c in http(f"{B}/calendars/?locationId={LOC}", headers=G)['calendars'] if not re.search(r'Damp|Drainage|Dairy', c['name'])]
@@ -274,7 +275,7 @@ for vs in byjob.values():
                 'notes': f"Day {n}, {v['date']}: backfilled from GHL invoice {inv.get('invoiceNumber')}"}
         iid = sb('invoices', 'POST', irow)[0]['id']
         sb(f"visits?id=eq.{vid}", 'PATCH', {'invoice_id': iid}, prefer='return=minimal')
-        if eng:
+        if eng and not NOPAY:
             helper_labour = r2(hh * v['rate'] * LAB) if v['helper'] else 0
             sb('time_entries', 'POST', {'job_id': jid, 'division_id': DIV, 'profile_id': eng, 'date': v['date'], 'hours': v['hours'] - hh + v['ooh'], 'out_of_hours': v['ooh'] > 0, 'source': 'report', 'visit_id': vid, 'note': 'Backfilled from GHL'}, prefer='return=minimal')
             labour, gasp = r2(v['labour_total'] * LAB - helper_labour), r2(v['gas_total'] * GAS)
