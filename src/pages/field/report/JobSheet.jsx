@@ -1,3 +1,4 @@
+import { useDraft, freshDraft, clearDraft } from '../../../lib/useDraft'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStore, submitSheet } from '../../../data/store'
@@ -48,7 +49,9 @@ export default function JobSheet() {
   const oohRate = rates.find((r) => r.description.includes('Out-of-hours'))?.unit_price ?? standard
   const gas = rates.find((r) => r.description.includes('Tracer'))?.unit_price ?? 0
 
+  const draft = freshDraft(`job-sheet.${id}.${editing?.id || 'new'}`)
   const [f, setF] = useState(() => {
+    if (draft) return draft
     const startHours = editing ? editing.hours : clock ? Math.max(0.5, hoursBetween(clock.start, nowHHMM())) : ''
     const bottles = editing ? (editing.tracer_bottles || (editing.tracer_gas ? 1 : 0)) : dayNo === 1 && (report?.methods || []).includes('tracer_gas') ? 1 : 0
     const helper_id = editing ? (editing.helper_id || '') : (job?.helper_id || '')
@@ -72,6 +75,7 @@ export default function JobSheet() {
       next_time: editing?.next_time || job?.scheduled_time || '',
     }
   })
+  useDraft(`job-sheet.${id}.${editing?.id || 'new'}`, f)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -157,6 +161,7 @@ export default function JobSheet() {
         helper_hours: helperHours, helper_ooh_hours: helperOoh,
         materials: mats.map((m) => ({ description: m.description, supplier: m.supplier, qty: m.qty, unit_cost: m.price, paid_by: m.paid_by })),
       }, profile.id)
+      clearDraft(`job-sheet.${id}.${editing?.id || 'new'}`)
       navigate(back)
     } catch (e) { setError(e.message) } finally { setBusy(false) }
   }

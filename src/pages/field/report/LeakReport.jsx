@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDraft, freshDraft, clearDraft } from '../../../lib/useDraft'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStore, submitReport } from '../../../data/store'
 import { jobById, divisionById, reportFor, openEntryFor, photosFor } from '../../../data/queries'
@@ -24,16 +25,18 @@ export default function LeakReport() {
   const navigate = useNavigate()
   const job = jobById(s, id)
   const existing = reportFor(s, id)
-  const [step, setStep] = useState(0)
+  const draft = freshDraft(`leak-report.${id}`)
+  const [step, setStep] = useState(draft?.step || 0)
   const clock = openEntryFor(s, id, profile.id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [f, setF] = useState(() => ({
+  const [f, setF] = useState(() => draft?.f || ({
     ...EMPTY_REPORT,
     arrived_at: clock?.start || '',
     ...(existing || {}),
     photos: photosFor(s, id).filter((p) => p.step !== 'receipts'),
   }))
+  useDraft(`leak-report.${id}`, { f, step })
 
   const division = divisionById(s, job?.division_id)
 
@@ -47,7 +50,7 @@ export default function LeakReport() {
   const back = () => `/field/job/${job.id}`
   const submit = async () => {
     setBusy(true); setError('')
-    try { await submitReport(job.id, { ...f, signed_at: new Date().toISOString() }, profile.id); navigate(back()) }
+    try { await submitReport(job.id, { ...f, signed_at: new Date().toISOString() }, profile.id); clearDraft(`leak-report.${id}`); navigate(back()) }
     catch (e) { setError(e.message || 'Could not save the report. Check your signal and try again.') }
     finally { setBusy(false) }
   }

@@ -1,3 +1,4 @@
+import { useDraft, freshDraft, clearDraft } from '../../../lib/useDraft'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useStore, submitWorksDay } from '../../../data/store'
@@ -23,12 +24,14 @@ export default function WorksDaySheet() {
   const visits = visitsFor(s, id)
   const dayNo = visits.length + 1
   const last = visits[visits.length - 1]
-  const [f, setF] = useState(() => ({
+  const draft = freshDraft(`works-day.${id}`)
+  const [f, setF] = useState(() => draft || ({
     arrived_at: clock?.start || '08:00', left_at: nowHHMM(),
     hours: clock ? Math.max(0.5, hoursBetween(clock.start, nowHHMM())) : '',
     summary: '', percent: String(job?.percent_complete || last?.percent_complete || 0), complete: false,
     helper_id: job?.helper_id || '', materials: [], photos: [], office_notes: '',
   }))
+  useDraft(`works-day.${id}`, f)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   if (!job) return <div className="p-6"><Card><Empty>Job not found. <Link to="/field" className="accent">Back</Link></Empty></Card></div>
@@ -41,7 +44,7 @@ export default function WorksDaySheet() {
   const back = `/field/job/${job.id}`
   const submit = async () => {
     setBusy(true); setError('')
-    try { await submitWorksDay(job.id, f, profile.id); navigate(back) } catch (e) { setError(e.message) } finally { setBusy(false) }
+    try { await submitWorksDay(job.id, f, profile.id); clearDraft(`works-day.${id}`); navigate(back) } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
   return (
     <div className="flex min-h-full flex-col bg-neutral-950">
