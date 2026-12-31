@@ -7,11 +7,10 @@ Full detail: docs/launch-readiness.md. Framework: docs/sales-process/framework.m
 
 ## Max, in order
 
-1. **DNS** at the registrar (LiveDNS nameservers): CNAME `app` → `cname.vercel-dns.com`.
+1. ~~DNS~~ done 31 Dec: app.hubbgroupltd.co.uk resolves publicly and serves the app with a certificate.
 2. **Vercel env**: `STRIPE_WEBHOOK_SECRET` (Stripe → Developers → Webhooks → the hubb-group-platform endpoint → signing secret),
-   `REVIEW_URL` (Google review link), and after DNS `PUBLIC_APP_URL=https://app.hubbgroupltd.co.uk`.
-3. **Supabase**: Settings → Database → enable daily backups (PITR on Pro). After DNS: Authentication → URL configuration →
-   add `https://app.hubbgroupltd.co.uk` to redirect URLs and set it as the site URL.
+   `REVIEW_URL` (Google review link). `PUBLIC_APP_URL` set 31 Dec.
+3. **Supabase**: Settings → Database → enable daily backups (PITR on Pro). Auth URLs done 31 Dec (site URL + both redirect patterns).
 4. **Xero developer app**: add redirect URI `https://app.hubbgroupltd.co.uk/api/pc/xero-callback`.
 5. **GHL**: edit workflow "New Workflow : 1791906425995" webhook action: header `x-agent-secret` = value in
    `docs/pc-import/cutover/.agent-cmd-secret`, remove `?secret=` from the URL. (Low priority.)
