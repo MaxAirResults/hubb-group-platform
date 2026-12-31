@@ -10,7 +10,7 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 // Any in-app URL serves the cached shell; /api and files are left to the network.
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /\.[a-z0-9]+$/i] }))
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//, /^\/guides\//, /\.[a-z0-9]+$/i] }))
 
 self.addEventListener('push', (event) => {
   let data = {}
