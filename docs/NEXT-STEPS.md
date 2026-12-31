@@ -34,3 +34,6 @@ Full detail: docs/launch-readiness.md. Framework: docs/sales-process/framework.m
 - Error monitoring: Sentry or rely on Vercel logs + digest?
 - Should "No works needed" paid reports count for Terry/Graham's commission? (Currently no commission: nothing won.)
 - Insurance-backed guarantee product: who issues (provider), when, and the £546 price on the sheet stays?
+
+## Leak Detection history scope (31 Dec)
+Max: only November and December 2026 belong in the app (both imported). January to October stays in GHL. Do not import it.
