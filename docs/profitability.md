@@ -94,3 +94,12 @@ Built and parked: the thank-you with a Google review link after the balance is p
 | G | GHL: missed-call text, no-answer sequence, invoice reminders, lost-reason field | config | items 6, 8, 9 |
 
 Process, not code: the quote-revival week, the 12 fee requests, the 11 deposits, the 2 balances, the 3 old invoices, the December pay review.
+
+
+## Max's decisions (31 Dec)
+- Keep the whole list; Max works through items 1, 3, 5, 7 himself with the detail, because some customers paid different amounts or by other routes and the app has not been updated yet. Do not bulk-fix data.
+- Insurance-backed guarantee stays a line the surveyor adds in the quote builder, not on by default. Build B dropped.
+- Deposits (item 5): ignore in the app for now, many were taken another way.
+- Build E done: a leak report that says remedial works or drying are required creates a To do for the office ("Follow-on works to arrange"), notifies office and owner, tags the GHL contact follow-on-works.
+- Quote revival week from 5 Jan is manual, using Quotes to close.
+- Still open for a yes/no: A (surveyed-not-quoted column), C (reissue expired quote), D (fee link at booking), F (gas / out-of-hours billing check), G (GHL config).

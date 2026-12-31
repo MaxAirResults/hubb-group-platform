@@ -25,6 +25,7 @@ const handlers = {
   'close': () => import('../_pc/h/close.js'),
   'assign': () => import('../_pc/h/assign.js'),
   'crew': () => import('../_pc/h/crew.js'),
+  'follow-on': () => import('../_pc/h/follow-on.js'),
   'works-confirm': () => import('../_pc/h/works-confirm.js'),
   'works-paid': () => import('../_pc/h/works-paid.js'),
   'quote-discount': () => import('../_pc/h/quote-discount.js'),

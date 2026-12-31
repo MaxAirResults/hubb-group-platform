@@ -389,6 +389,8 @@ export const submitReport = (job_id, report, byId) => after(async () => {
   if (prior) fail('report', (await supabase.from('leak_reports').update(row).eq('job_id', job_id)).error)
   else fail('report', (await supabase.from('leak_reports').insert(row)).error)
   await log(job_id, d.id, byId, report.leak_found === 'yes' ? 'Report filed - leak found' : 'Report filed - no leak found')
+  // Remedial works or drying needed: the office picks it up (To do, notification, GHL tag).
+  await pcWorks('follow-on', { jobId: job_id })
 })
 
 // Field: the job sheet for one day on site (a "visit"). Closes the clock with
