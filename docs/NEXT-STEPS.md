@@ -11,7 +11,7 @@ Full detail: docs/launch-readiness.md. Framework: docs/sales-process/framework.m
 2. **Vercel env**: `STRIPE_WEBHOOK_SECRET` (Stripe → Developers → Webhooks → the hubb-group-platform endpoint → signing secret),
    `REVIEW_URL` (Google review link). `PUBLIC_APP_URL` set 31 Dec.
 3. **Supabase**: Settings → Database → enable daily backups (PITR on Pro). Auth URLs done 31 Dec (site URL + both redirect patterns).
-4. **Xero developer app**: add redirect URI `https://app.hubbgroupltd.co.uk/api/pc/xero-callback`.
+4. ~~Xero redirect URI~~ done 31 Dec (old survey-app URI replaced; vercel.app one kept).
 5. **GHL**: edit workflow "New Workflow : 1791906425995" webhook action: header `x-agent-secret` = value in
    `docs/pc-import/cutover/.agent-cmd-secret`, remove `?secret=` from the URL. (Low priority.)
 6. **Push to GitHub** whenever a terminal is open: `git push origin HEAD && git branch -f main combine-survey-app && git push origin main`.
