@@ -105,3 +105,9 @@ Still to do: optimistic updates in the office app (writes feel instant), smaller
 ## Done 29 Dec (branding and domain)
 app.hubbgroupltd.co.uk attached to the Vercel project and set as the production alias (the vercel.app address keeps working). DNS at LiveDNS still needs the CNAME. Emailed links read PUBLIC_APP_URL (to set once the domain resolves). Page titles per area. Install guide for the team: docs/install-guide.md. Icons: yellow H on black (maskable variant skipped, no image library on this Mac).
 After DNS: add the domain to Supabase Auth redirect URLs, set PUBLIC_APP_URL, add the Xero redirect URI for the new domain.
+
+## Done 31 Dec (engineer walkthrough, Leak Detection)
+Signed in as a throwaway test engineer and ran a real job end to end on production: Today → job → I'm on site → six-step Leak Detection Report with signature → Day 1 job sheet → invoice raised (INV-LD-0134, pushed to GHL Invoicing and sent) → pay held until the customer pays. Everything worked once one bug was fixed: the new Content Security Policy blocked the signature upload (data: URLs) and the Google font. CSP widened for data/blob connections, fonts and workers. Test job, invoice (voided in GHL), GHL contact and test user all removed afterwards.
+Noted, not fixed: the report form does not keep its answers if the page reloads mid-way (an engineer losing signal and refreshing starts the six steps again; the quote and survey sheet do keep theirs).
+## Done 31 Dec (Property Care crew view)
+Works jobs from a survey now show the crew a "From the survey" card (plan agreed on the order form: start, days, guarantee, notes; cause, findings, recommendation; room readings; sketch and photos, tap to enlarge) and an "Ask the office" box (Materials / Question / Problem / Customer wants extra) that creates a To do for the job owner and notifies the office. Served by /api/pc/crew so crews can read the survey pack without Property Care survey permissions.

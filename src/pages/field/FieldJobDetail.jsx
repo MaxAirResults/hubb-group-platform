@@ -10,6 +10,7 @@ import { fmtDay, nowHHMM, hoursBetween, todayISO } from '../../lib/dates'
 import { Card, Button, Empty, Pill } from '../../components/ui'
 import StatusBadge from '../../components/StatusBadge'
 import Notes from '../../components/Notes'
+import CrewSurveyCard from '../../components/CrewSurveyCard'
 import PhotoPicker from '../../components/PhotoPicker'
 import { openPdf, reportPdfUrl } from '../../lib/api'
 import { PhoneIcon, PinIcon, FileIcon } from '../../components/icons'
@@ -313,6 +314,7 @@ function WorksJob({ job, division, visits, profile, s }) {
         {(job.scope || []).length ? <ul className="mt-1.5 space-y-1.5">{job.scope.map((l, i) => <li key={i} className="text-sm text-white/80">{l.description}{l.spec && <span className="block text-xs text-white/45">{l.spec}</span>}<span className="text-xs text-white/40"> · {l.qty} {l.unit}</span></li>)}</ul> : <p className="mt-1 text-sm text-white/50">{job.reported || 'No scope on the job yet - ask the office.'}</p>}
         {job.reported && (job.scope || []).length > 0 && <p className="mt-2 text-xs text-white/45">{job.reported}</p>}
       </Card>
+      {job.pc_job_id && <CrewSurveyCard job={job} />}
       {mats.length > 0 && (
         <Card className="mb-3 p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-white/35">Materials</p>

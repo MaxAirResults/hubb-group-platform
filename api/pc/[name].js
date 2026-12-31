@@ -24,6 +24,7 @@ const handlers = {
   'set-stage': () => import('../_pc/h/set-stage.js'),
   'close': () => import('../_pc/h/close.js'),
   'assign': () => import('../_pc/h/assign.js'),
+  'crew': () => import('../_pc/h/crew.js'),
   'works-confirm': () => import('../_pc/h/works-confirm.js'),
   'works-paid': () => import('../_pc/h/works-paid.js'),
   'quote-discount': () => import('../_pc/h/quote-discount.js'),
