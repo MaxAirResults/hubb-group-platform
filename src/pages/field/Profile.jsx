@@ -6,6 +6,7 @@ import { useDivision } from '../../context/DivisionContext'
 import { todayISO, monthStart, monthEnd, fmtMonth, fmtLong, payCutoff, payRunDate } from '../../lib/dates'
 import { formatGBP } from '../../lib/money'
 import { Card, Button, Pill } from '../../components/ui'
+import { isWorks } from '../../lib/status'
 import PushCard from '../../components/PushCard'
 
 export default function Profile() {
@@ -28,6 +29,8 @@ export default function Profile() {
       </div>
 
       <PushCard />
+      {/* Property Care crew are on a day rate paid on their own dates, so no pay-run card for them. */}
+      {!isWorks(division.slug) && (
       <Card className="mb-3 p-4">
         <div className="mb-2 flex items-center justify-between">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-white/35">{fmtMonth(month)} · paid {fmtLong(payRunDate(month))}</p>
@@ -53,6 +56,7 @@ export default function Profile() {
           </ul>
         )}
       </Card>
+      )}
 
       {held.length > 0 && (
         <Card className="mb-3 p-4">
