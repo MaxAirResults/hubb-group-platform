@@ -220,7 +220,7 @@ export default function JobSheet() {
         <Field label="On site today" hint={f.helper_id ? '' : 'Pick a second engineer if someone was with you - their hours go on this sheet too'}>
           <div className="grid grid-cols-[1fr_1fr] gap-2 *:min-w-0">
             <div className="flex min-h-12 items-center rounded-xl border border-white/10 bg-white/[0.03] px-4 text-base font-semibold text-white/80">{profile.full_name.split(' ')[0]} <span className="ml-1 text-xs font-normal text-white/40">lead</span></div>
-            <Select value={f.helper_id || (otherOn ? 'other' : '')} onChange={pickHelper} options={[{ value: 'none', label: 'Nobody else' }, ...crew.map((m) => ({ value: m.profile_id, label: m.person.full_name })), { value: 'other', label: 'Other (not on the list)' }]} />
+            <Select value={f.helper_id || (otherOn ? 'other' : '')} onChange={pickHelper} placeholder="Nobody else" options={[ ...crew.map((m) => ({ value: m.profile_id, label: m.person.full_name })), { value: 'other', label: 'Other (not on the list)' }]} />
           </div>
           {otherOn && (
             <div className="mt-2">
