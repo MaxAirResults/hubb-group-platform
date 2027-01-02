@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { worksValueExVat, formatGBP } from '../../lib/money'
 
 // Fallback when a surveyor has no rule saved yet.
+// weekly_rate is for anyone whose basic should be paid from the app; salaried staff keep it at 0 (payroll).
 const DEFAULT_RULE = { weekly_rate: 0, per_survey: 150, commission_pct: 5 }
 
 const iso = (d) => d.toISOString().slice(0, 10)
@@ -117,7 +118,7 @@ export default function SurveyorPay() {
     <div className="p-6 lg:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-extrabold tracking-tight text-brand-white">Surveyor pay</h1>
-        <p className="text-sm text-white/50">Weekly rate, plus a fee per paid survey completed, plus commission on remedial works (ex VAT, after discounts) once the customer's balance is paid. Rules are per surveyor below.</p>
+        <p className="text-sm text-white/50">Salaried surveyors are paid their basic through payroll, so only commission shows here. Self-employed surveyors get a fee per paid survey completed. Everyone gets commission on remedial works (ex VAT, after discounts) once the customer's balance is paid. Rules are per surveyor below.</p>
         {!rulesOk && <p className="mt-2 rounded-lg bg-status-pending/15 px-3 py-2 text-sm text-status-pending">Pay rules table not set up yet (run migration 037). Showing the old default: £150 a survey + 5%.</p>}
       </div>
 
