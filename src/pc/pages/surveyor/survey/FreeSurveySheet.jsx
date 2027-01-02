@@ -6,11 +6,13 @@ import { useAuth } from '../../../context/AuthContext'
 import Spinner from '../../../components/Spinner'
 import SignaturePad from '../../../components/SignaturePad'
 import { SurveyPhotos, SketchPad } from '../../../components/SurveyPhotos'
+import Dictate from '../../../../components/Dictate'
 import { CUSTOMER_TYPES, PROPERTY_TYPES, BUILT, WALLS, NOTICED, CHECKS, CAUSES, OUTCOMES, NEXT_STEPS, SEVERITY, labelsOf } from '../../../lib/surveySheet'
 
 const BUCKET = 'survey-files'
 const STAFF = ['admin', 'owner', 'manager']
 const blankRow = () => ({ id: Math.random().toString(16).slice(2), name: '', notes: '', moisture_reading: '', severity: '', cause: '' })
+const blankMeasure = () => ({ id: Math.random().toString(16).slice(2), where: '', length_m: '', height_m: '' })
 
 // The free Survey Sheet, mirrored from the paper pad. The paper is what the
 // customer sees and signs on the day; this is the record: ticks, readings,
@@ -31,6 +33,8 @@ export default function FreeSurveySheet() {
   const [saving, setSaving] = useState('')
   const [busy, setBusy] = useState('')
   const [toast, setToast] = useState('')
+  const [more, setMore] = useState(false)
+  const [scan, setScan] = useState(null)
   const timer = useRef(null)
   const say = (m) => { setToast(m); setTimeout(() => setToast(''), 3000) }
 
@@ -56,7 +60,7 @@ export default function FreeSurveySheet() {
     const patch = {
       sheet: nextSheet, room_readings: readings,
       primary_cause: labelsOf(CAUSES, nextSheet.main_causes).join(', ') || null,
-      summary_findings: nextSheet.recommend || null,
+      summary_findings: nextSheet.recommend || nextSheet.description || null,
       ...extra,
     }
     const { error } = await supabase.from('survey_data').update(patch).eq('job_id', id)
@@ -70,6 +74,37 @@ export default function FreeSurveySheet() {
   const addRow = () => setRows([...rows, blankRow()])
   const dropRow = (rid) => { const n = rows.filter((r) => r.id !== rid); setRows(n.length ? n : [blankRow()]); queue(sheet, n) }
   const sign = (who, dataUrl) => { setSd((d) => ({ ...d, [who]: dataUrl })); queue(sheet, rows, { [who]: dataUrl || null }) }
+
+  // The paper sheet, photographed, read into the digital sheet. The surveyor checks before it is applied.
+  const readSheet = async () => {
+    setBusy('scan')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const r = await fetch('/api/pc/survey-scan', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token || ''}` }, body: JSON.stringify({ jobId: id }) })
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Could not read the sheet')
+      setScan(j.read)
+    } catch (e) { say(e.message) } finally { setBusy('') }
+  }
+  const applyScan = async () => {
+    const r = scan; if (!r) return
+    const jobPatch = {}
+    for (const k of ['customer_type', 'property_type', 'property_age', 'wall_type']) if (r[k]) jobPatch[k] = r[k]
+    if (Object.keys(jobPatch).length) await saveJob(jobPatch)
+    const keep = (v) => v !== null && v !== undefined && v !== ''
+    const nextSheet = { ...sheet }
+    for (const k of ['noticed', 'checks', 'main_causes']) if (Array.isArray(r[k]) && r[k].length) nextSheet[k] = r[k]
+    for (const k of ['noticed_duration', 'tried', 'humidity', 'temperature', 'recommend', 'outcome', 'next_step', 'price_given', 'follow_up_on', 'paper_order_no', 'description']) if (keep(r[k])) nextSheet[k] = r[k]
+    if (Array.isArray(r.measurements) && r.measurements.length) nextSheet.measurements = r.measurements.map((m) => ({ id: Math.random().toString(16).slice(2), where: m.where || '', length_m: m.length_m ?? '', height_m: m.height_m ?? '' }))
+    nextSheet.scanned_at = new Date().toISOString()
+    const nextRows = Array.isArray(r.rooms) && r.rooms.length ? r.rooms.map((x) => ({ id: Math.random().toString(16).slice(2), name: x.name || '', notes: x.notes || '', moisture_reading: x.moisture_reading ?? '', severity: x.severity || '', cause: x.cause || '' })) : rows
+    setSheet(nextSheet); setRows(nextRows); setScan(null)
+    clearTimeout(timer.current); await flush(nextSheet, nextRows)
+    say('Sheet read in. Check it over below.')
+  }
+  const measures = sheet.measurements || []
+  const setMeasure = (mid, patch) => setS({ measurements: measures.map((m) => (m.id === mid ? { ...m, ...patch } : m)) })
+  const addMeasure = () => setS({ measurements: [...measures, blankMeasure()] })
+  const dropMeasure = (mid) => setS({ measurements: measures.filter((m) => m.id !== mid) })
 
   const finish = async () => {
     setBusy('finish')
@@ -112,6 +147,59 @@ export default function FreeSurveySheet() {
       </header>
 
       <main className="mx-auto max-w-md space-y-4 px-4 pt-4">
+        <Card title="1. Your paper sheet" hint="Fill the paper sheet with the customer as normal. Then photograph it here, flat and in good light, and the sketch too.">
+          <SurveyPhotos jobId={id} room="Paperwork" label="Photos of the filled-in sheet" hint="Both sides if you used both. Block capitals read best." />
+          <div className="mt-3"><SurveyPhotos jobId={id} room="Sketch" label="Photo of your sketch" hint="The sketch with measurements, on the dot-grid pad." /></div>
+          <button onClick={readSheet} disabled={!!busy} className="mt-2 w-full rounded-xl bg-brand-yellow py-3 text-sm font-bold text-brand-black disabled:opacity-50">{busy === 'scan' ? 'Reading the sheet… (about 20 seconds)' : 'Read the sheet into the app'}</button>
+          {sheet.scanned_at && !scan && <p className="text-xs text-white/40">Read in {new Date(sheet.scanned_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Read again if you change the paper.</p>}
+          {scan && (
+            <div className="rounded-xl border border-brand-yellow/40 bg-brand-yellow/10 p-3 text-sm">
+              <p className="font-extrabold">Here is what we read. Look right?</p>
+              <ul className="mt-2 space-y-1 text-white/80">
+                {scan.description && <li><span className="text-white/50">What is going on: </span>{scan.description}</li>}
+                {scan.main_causes?.length > 0 && <li><span className="text-white/50">Main cause: </span>{labelsOf(CAUSES, scan.main_causes).join(', ')}</li>}
+                {scan.rooms?.length > 0 && <li><span className="text-white/50">Rooms: </span>{scan.rooms.map((r) => r.name).filter(Boolean).join(', ')}</li>}
+                {scan.recommend && <li><span className="text-white/50">Recommend: </span>{scan.recommend}</li>}
+                {scan.measurements?.length > 0 && <li><span className="text-white/50">Measurements: </span>{scan.measurements.map((m) => `${m.where} ${m.length_m ?? '?'}m${m.height_m ? ` × ${m.height_m}m` : ''}`).join('; ')}</li>}
+                {scan.next_step && <li><span className="text-white/50">Next step: </span>{labelsOf(NEXT_STEPS, [scan.next_step]).join('') || scan.next_step}{scan.price_given ? ` · £${scan.price_given}` : ''}{scan.follow_up_on ? ` · follow up ${scan.follow_up_on}` : ''}</li>}
+                {scan.unsure?.length > 0 && <li className="text-amber-200"><span className="text-white/50">Not sure about: </span>{scan.unsure.join('; ')}</li>}
+              </ul>
+              <div className="mt-3 flex gap-2">
+                <button onClick={() => setScan(null)} className="flex-1 rounded-lg border border-white/20 py-2 text-xs font-semibold text-white">Not now</button>
+                <button onClick={applyScan} className="flex-[2] rounded-lg bg-brand-yellow py-2 text-xs font-bold text-brand-black">Use this, I will fix anything wrong</button>
+              </div>
+            </div>
+          )}
+        </Card>
+        <Card title="2. Photos of the property">
+          <SurveyPhotos jobId={id} room="Site" label="Site photos" hint="Damp, mould, meter readings, the outside, the loft. The crew and the guarantee use these." />
+        </Card>
+        <Card title="3. What is going on" hint="Talk, do not type. What you found, what you told the customer, anything the office or Lewis should know.">
+          <Dictate value={sheet.description || ''} onChange={(v) => setS({ description: v })} rows={5} placeholder="Tap the microphone and talk…" />
+        </Card>
+        <Card title="4. Measurements for the quote" hint="From your sketch. These are the numbers the quote lines use.">
+          <div className="space-y-2">
+            {measures.map((m) => (
+              <div key={m.id} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2">
+                <input value={m.where} onChange={(e) => setMeasure(m.id, { where: e.target.value })} placeholder="Wall or area" className={inp} />
+                <input value={m.length_m} onChange={(e) => setMeasure(m.id, { length_m: e.target.value })} placeholder="m" type="number" inputMode="decimal" className={`${inp} w-20`} />
+                <input value={m.height_m} onChange={(e) => setMeasure(m.id, { height_m: e.target.value })} placeholder="high" type="number" inputMode="decimal" className={`${inp} w-20`} />
+                <button onClick={() => dropMeasure(m.id)} className="px-1 text-white/40">✕</button>
+              </div>
+            ))}
+            <button onClick={addMeasure} className="w-full rounded-xl border border-dashed border-white/25 py-3 text-sm font-semibold text-white/70">+ Add a measurement</button>
+          </div>
+        </Card>
+<Card title="5. Next step">
+          <Chips options={NEXT_STEPS} value={sheet.next_step} onChange={(v) => setS({ next_step: v })} />
+          {sheet.next_step === 'price_today' && <Txt label="Price given today (£ inc VAT)" value={sheet.price_given} onChange={(v) => setS({ price_given: v })} type="number" />}
+          <div className="grid grid-cols-2 gap-3">
+            <Txt label="Follow up on" value={sheet.follow_up_on} onChange={(v) => setS({ follow_up_on: v })} type="date" />
+            <Txt label="Paper order form no." value={sheet.paper_order_no} onChange={(v) => setS({ paper_order_no: v })} />
+          </div>
+        </Card>
+        <button onClick={() => setMore((m) => !m)} className="w-full rounded-xl border border-white/15 py-3 text-sm font-semibold text-white/70">{more ? 'Hide the detail' : 'More detail (optional, filled in from the sheet)'}</button>
+        {more && <>
         <Card title="Customer and property">
           <Chips label="Customer is" options={CUSTOMER_TYPES} value={job.customer_type} onChange={(v) => saveJob({ customer_type: v })} />
           <Chips label="Property" options={PROPERTY_TYPES} value={job.property_type} onChange={(v) => saveJob({ property_type: v })} />
@@ -154,29 +242,15 @@ export default function FreeSurveySheet() {
           <textarea value={sheet.recommend || ''} onChange={(e) => setS({ recommend: e.target.value })} rows={5} placeholder="e.g. Chemical DPC to rear kitchen wall (approx 4m), hack off and re-render 1.2m high, PIV unit in landing..." className={inp} />
           <Chips options={OUTCOMES} value={sheet.outcome} onChange={(v) => setS({ outcome: v })} />
         </Card>
-        <Card title="Next step">
-          <Chips options={NEXT_STEPS} value={sheet.next_step} onChange={(v) => setS({ next_step: v })} />
-          {sheet.next_step === 'price_today' && <Txt label="Price given today (£ inc VAT)" value={sheet.price_given} onChange={(v) => setS({ price_given: v })} type="number" />}
-          <div className="grid grid-cols-2 gap-3">
-            <Txt label="Follow up on" value={sheet.follow_up_on} onChange={(v) => setS({ follow_up_on: v })} type="date" />
-            <Txt label="Paper order form no." value={sheet.paper_order_no} onChange={(v) => setS({ paper_order_no: v })} />
-          </div>
-        </Card>
-        <Card title="Photos and sketch">
-          <SurveyPhotos jobId={id} room="Site" label="Site photos" hint="Damp, mould, meter readings, the outside, the loft." />
-          <div className="mt-4"><SurveyPhotos jobId={id} room="Paperwork" label="Signed paperwork" hint="Photo of the filled-in survey sheet and the order form, both sides." /></div>
-          <div className="mt-4">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-white/50">Sketch</p>
-            <p className="mb-2 text-xs text-white/40">Draw the wall or room with measurements for the works team. Saved sketches appear below.</p>
-            <SketchPad jobId={id} onSaved={() => say('Sketch saved')} />
-            <div className="mt-3"><SurveyPhotos jobId={id} room="Sketch" label="Saved sketches" capture={undefined} /></div>
-          </div>
+        <Card title="Sketch in the app" hint="Only if you did not draw on paper.">
+          <SketchPad jobId={id} onSaved={() => say('Sketch saved')} />
         </Card>
         <Card title="Signatures" hint="The paper copy carries the real signatures. Capture them here too if the customer is happy to.">
           <p className="mb-1 text-xs text-white/50">Surveyor</p><SignaturePad value={sd?.surveyor_signature || ''} onChange={(v) => sign('surveyor_signature', v)} />
           <p className="mb-1 mt-3 text-xs text-white/50">Customer</p><SignaturePad value={sd?.customer_signature || ''} onChange={(v) => sign('customer_signature', v)} />
           <p className="mt-2 text-[11px] leading-relaxed text-white/40">The customer's signature confirms that the surveyor visited and explained these findings. It is not an agreement to any works and not a formal written survey report.</p>
         </Card>
+        </>}
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/10 bg-brand-black px-4 pt-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}>
