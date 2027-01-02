@@ -27,6 +27,8 @@ export default async function handler(req, res) {
   const { data: job } = await sb.from('jobs').select('*').eq('id', inv.job_id).maybeSingle()
   const { data: division } = await sb.from('divisions').select('*').eq('id', inv.division_id).maybeSingle()
   if (!job || !division) return res.status(404).json({ error: 'Job not found' })
+  // Test jobs (source 'Test') never reach GHL: no contact, no invoice, nothing sent to anyone.
+  if (job.source === 'Test') return res.status(200).json({ ok: false, skipped: 'test job - not sent to GHL' })
   const office = caller.profile?.is_group_owner || caller.memberships.some((m) => m.division_id === job.division_id && ['admin', 'manager'].includes(m.role))
   const onJob = [job.assigned_to, job.helper_id].includes(caller.user.id)
   if (!office && !onJob) return res.status(403).json({ error: 'Not your job' })
