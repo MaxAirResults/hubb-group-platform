@@ -2,7 +2,7 @@ import { useDraft, freshDraft, clearDraft } from '../../../lib/useDraft'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStore, submitSheet } from '../../../data/store'
-import { jobById, divisionById, reportFor, ratesIn, openEntryFor, computePay, photosFor, materialsFor, visitsFor, invoiceOfVisit, personById, crewFor, crewLabel } from '../../../data/queries'
+import { jobById, divisionById, reportFor, ratesIn, openEntryFor, computePay, photosFor, materialsFor, visitsFor, invoiceOfVisit, personById, fieldStaffIn } from '../../../data/queries'
 import { useAuth } from '../../../context/AuthContext'
 import { Field, TextInput, NumberInput, TextArea, OptionGrid, Select, TimeInput } from '../../../components/form'
 import { Card, Button, Empty } from '../../../components/ui'
@@ -65,7 +65,7 @@ export default function JobSheet() {
     return {
       arrived_at: editing?.arrived_at || clock?.start || (dayNo === 1 ? report?.arrived_at : '') || '',
       left_at: editing?.left_at || nowHHMM(),
-      lines, helper_id,
+      lines, helper_id, helper_other: '',
       split_gas: editing ? Number(editing.helper_gas_pct) > 0 : false,
       summary: editing?.summary || '',
       receipts: editing ? photosFor(s, id).filter((p) => p.step === 'receipts' && p.visit_id === editing.id) : [],
@@ -97,11 +97,13 @@ export default function JobSheet() {
   })
   // Picking a second engineer adds their hours (same as mine to start with); dropping them takes their lines off.
   const pickHelper = (e) => {
-    const helper_id = e.target.value === 'none' ? '' : e.target.value
+    const other = e.target.value === 'other'
+    const helper_id = e.target.value === 'none' || other ? '' : e.target.value
     setF((x) => {
+      if (other) return { ...x, helper_id: '', helper_other: x.helper_other || ' ', lines: x.lines.filter((l) => !['h1', 'h2'].includes(l.kind)).map((l) => (l.kind === 'mat' ? { ...l, paid_by: 'me' } : l)), split_gas: false }
       const lines = x.lines.filter((l) => !['h1', 'h2'].includes(l.kind)).map((l) => (l.kind === 'mat' && !helper_id ? { ...l, paid_by: 'me' } : l))
       if (helper_id) { lines.push({ kind: 'h1', qty: qtyOf(lines, 'r1') || '', price: standard }); if (qtyOf(lines, 'r2') > 0) lines.push({ kind: 'h2', qty: qtyOf(lines, 'r2'), price: oohRate }) }
-      return { ...x, helper_id, lines, split_gas: helper_id ? x.split_gas : false }
+      return { ...x, helper_id, helper_other: '', lines, split_gas: helper_id ? x.split_gas : false }
     })
   }
 
@@ -129,7 +131,9 @@ export default function JobSheet() {
   const ok = !paid && totalHours > 0 && f.summary.trim() && f.complete && (continuing ? Boolean(f.next_date) : !needReport) && (!f.helper_id || helperHours + helperOoh > 0)
   const helper = f.helper_id ? personById(s, f.helper_id) : null
   const helperFirst = helper?.full_name?.split(' ')[0] || 'them'
-  const crew = crewFor(s, job.division_id).filter((m) => m.profile_id !== profile.id)
+  // Only this team's engineers. Anyone else (a labourer, a surveyor helping out) is 'Other': the office adds their day.
+  const crew = fieldStaffIn(s, job.division_id).filter((m) => m.profile_id !== profile.id && m.role === 'engineer' && m.person?.active !== false)
+  const otherOn = !f.helper_id && Boolean(f.helper_other)
 
   // what each line is called on the sheet and the invoice
   const kindLabel = { r1: 'Rate 1 hours - standard', r2: 'Rate 2 hours - out of hours', gas: 'Tracer gas', mat: 'Material', h1: `${helperFirst} - rate 1 hours`, h2: `${helperFirst} - rate 2 hours` }
@@ -174,7 +178,7 @@ export default function JobSheet() {
       const skipped = confirmSkip ? confirmSkip.map((g) => g.key === 'gas' ? 'tracer gas' : 'out-of-hours').join(' and ') : ''
       await submitSheet(job.id, {
         ...f, visit_id: editing?.id || null,
-        office_notes: [f.office_notes, skipped ? `Engineer confirmed no ${skipped} charge on this sheet.` : null].filter(Boolean).join(' '), complete, hours: stdHours, ooh_hours: oohHours,
+        office_notes: [f.office_notes, otherOn && f.helper_other.trim() ? `Also on site: ${f.helper_other.trim()} (not on the team list) - office to add their day.` : null, skipped ? `Engineer confirmed no ${skipped} charge on this sheet.` : null].filter(Boolean).join(' '), complete, hours: stdHours, ooh_hours: oohHours,
         tracer_bottles: bottles, tracer_price: gasLine ? gasLine.price : '',
         helper_hours: helperHours, helper_ooh_hours: helperOoh,
         materials: mats.map((m) => ({ description: m.description, supplier: m.supplier, qty: m.qty, unit_cost: m.price, paid_by: m.paid_by })),
@@ -216,8 +220,14 @@ export default function JobSheet() {
         <Field label="On site today" hint={f.helper_id ? '' : 'Pick a second engineer if someone was with you - their hours go on this sheet too'}>
           <div className="grid grid-cols-[1fr_1fr] gap-2 *:min-w-0">
             <div className="flex min-h-12 items-center rounded-xl border border-white/10 bg-white/[0.03] px-4 text-base font-semibold text-white/80">{profile.full_name.split(' ')[0]} <span className="ml-1 text-xs font-normal text-white/40">lead</span></div>
-            <Select value={f.helper_id} onChange={pickHelper} placeholder="Nobody else" options={[{ value: 'none', label: 'Nobody else' }, ...crew.map((m) => ({ value: m.profile_id, label: crewLabel(m) }))]} />
+            <Select value={f.helper_id || (otherOn ? 'other' : '')} onChange={pickHelper} placeholder="Nobody else" options={[{ value: 'none', label: 'Nobody else' }, ...crew.map((m) => ({ value: m.profile_id, label: m.person.full_name })), { value: 'other', label: 'Other (not on the list)' }]} />
           </div>
+          {otherOn && (
+            <div className="mt-2">
+              <TextInput value={f.helper_other.trim()} onChange={(e) => setF((x) => ({ ...x, helper_other: e.target.value || ' ' }))} placeholder="Their name, e.g. Bob (labourer)" />
+              <p className="mt-1 text-[11px] text-white/40">Their hours are not on this sheet. The office adds their day and pay from your note.</p>
+            </div>
+          )}
         </Field>
 
         {/* 2. the sheet itself: lines, like the invoice */}
