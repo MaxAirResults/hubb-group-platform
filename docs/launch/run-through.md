@@ -15,7 +15,7 @@ deleted once you are done.
 2. Bell top right: notifications open, nothing unread is fine.
 3. Leak Detection → Board: find **LD-2027-0001** (TEST Customer, today 10:00, Test Leak Engineer). Open it: details, Time & costs, Push to GHL card.
 4. Property Care → Free surveys: **SRV-2027-0001** booked 11:00 today, Test Surveyor. Paid surveys: **SRV-2027-0002** 13:30, fee shows paid.
-5. Property Care → Remedial works: **PC-2027-0001** Works booked today, Test PC Crew, £2,850. Open it: scope, handover checklist, guarantee card.
+5. Property Care → Remedial works: **PC-2027-0002** Works booked today, Test PC Crew, £2,850. Open it: scope, handover checklist, guarantee card.
 6. Property Care → Quotes to close: 40 real quotes in buckets. Open one, do not touch it.
 7. Customers: search "TEST". One customer, three jobs on the same page.
 8. To do: empty of test items for now. Come back after step 2 below.
@@ -49,13 +49,13 @@ deleted once you are done.
 
 ## 4. Property Care crew (Test PC Crew)
 
-1. Sign in. You land on **Today**: PC-2027-0001 at 08:00, 2 days, £2,850. Tap it.
+1. Sign in. You land on **Today**: PC-2027-0002 at 08:00, 2 days, £2,850. Tap it.
 2. Where, what: address, the scope (DPC, replaster, waste), Day 1 plan.
 3. **Survey pack** card: the survey's photos, sketch, cause and findings, and the handover notes. (Photos appear once step 3 of the surveyor run is done; before that the card says no survey yet.)
 4. **Request** on the card: materials "2 x 5L DPC cream, 3 bags render" and a plan question. Check as admin: a To do and a notification arrive.
 5. **Day sheet**: arrived, left, what was done, 40 %, two photos, materials used. Submit day 1.
 6. Timesheets: the day is there. Profile: notifications on.
-7. As admin: Remedial works shows PC-2027-0001 at 40 %, the crew's photos on the job, the request in To do.
+7. As admin: Remedial works shows PC-2027-0002 at 40 %, the crew's photos on the job, the request in To do.
 
 ## When you are done
 
