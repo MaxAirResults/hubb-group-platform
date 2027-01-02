@@ -54,7 +54,6 @@ export function generateLeakReportPdf({ job, report, division, engineer, photos,
 
   // 1.1
   y = h2(doc, '1.1 General information', y)
-  if (report.work_title) y = para(doc, report.work_title, y, { bold: true, size: 10.5, color: C.black })
   y = para(doc, report.work_description, y)
   if (report.damage_and_recommendations) { y = para(doc, 'Water damage and recommendations', y, { bold: true, color: C.black }); y = para(doc, report.damage_and_recommendations, y) }
   if (report.limitations) { y = para(doc, 'Limitations and further works', y, { bold: true, color: C.black }); y = para(doc, report.limitations, y) }

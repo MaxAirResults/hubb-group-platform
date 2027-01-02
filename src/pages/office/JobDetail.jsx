@@ -311,7 +311,6 @@ function Report({ job, report, division, visits, by }) {
           <h3 className="text-sm font-bold text-white">{division.settings.report_label}</h3>
           <Pill tone="green">Filed {fmtWhen(report.submitted_at)}{by ? ` by ${by.full_name}` : ''}</Pill>
         </div>
-        {report.work_title && <p className="mb-2 text-sm font-bold text-white">{report.work_title}</p>}
         <p className="whitespace-pre-line text-sm leading-relaxed text-white/75">{report.work_description || '-'}</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <KV label="Leak">{report.leak_found === 'yes' ? `${L.system[report.system] || ''} · ${report.cause === 'other' ? report.cause_other : L.cause[report.cause] || ''}` : 'Not located'}</KV>

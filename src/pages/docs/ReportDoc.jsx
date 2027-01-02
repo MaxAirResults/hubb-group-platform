@@ -53,7 +53,6 @@ export default function ReportDoc() {
       <h2 className="mb-4 border-b border-black/10 pb-2 text-base font-extrabold">1. Inspection / Property Assessment</h2>
 
       <Section title="1.1 General information">
-        {report.work_title && <p className="mb-2 text-sm font-bold">{report.work_title}</p>}
         <Para text={report.work_description} />
         {report.damage_and_recommendations && <><p className="mb-1 mt-3 text-sm font-bold">Water damage and recommendations</p><Para text={report.damage_and_recommendations} /></>}
         {report.limitations && <><p className="mb-1 mt-3 text-sm font-bold">Limitations and further works</p><Para text={report.limitations} /></>}

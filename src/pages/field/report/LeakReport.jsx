@@ -111,9 +111,6 @@ export default function LeakReport() {
         </>}
 
         {step === 1 && <>
-          <Field label="Report title" hint='e.g. "Trace and Access Report - Central Heating Pipework Leak"'>
-            <TextInput value={f.work_title} onChange={set('work_title')} placeholder="Trace and Access Report - …" />
-          </Field>
           <Field label="Description of work" hint="What you were called to, what you opened up, what you found and what you did. This is the report the customer reads.">
             <Dictate value={f.work_description} onChange={set('work_description')} rows={8}
               placeholder="On arrival at the property, trace and access works were undertaken at the client's request following reports of…" />
