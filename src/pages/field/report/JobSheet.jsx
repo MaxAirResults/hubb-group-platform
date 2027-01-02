@@ -220,7 +220,7 @@ export default function JobSheet() {
         <Field label="On site today" hint={f.helper_id ? '' : 'Pick a second engineer if someone was with you - their hours go on this sheet too'}>
           <div className="grid grid-cols-[1fr_1fr] gap-2 *:min-w-0">
             <div className="flex min-h-12 items-center rounded-xl border border-white/10 bg-white/[0.03] px-4 text-base font-semibold text-white/80">{profile.full_name.split(' ')[0]} <span className="ml-1 text-xs font-normal text-white/40">lead</span></div>
-            <Select value={f.helper_id || (otherOn ? 'other' : '')} onChange={pickHelper} placeholder="Nobody else" options={[{ value: 'none', label: 'Nobody else' }, ...crew.map((m) => ({ value: m.profile_id, label: m.person.full_name })), { value: 'other', label: 'Other (not on the list)' }]} />
+            <Select value={f.helper_id || (otherOn ? 'other' : '')} onChange={pickHelper} options={[{ value: 'none', label: 'Nobody else' }, ...crew.map((m) => ({ value: m.profile_id, label: m.person.full_name })), { value: 'other', label: 'Other (not on the list)' }]} />
           </div>
           {otherOn && (
             <div className="mt-2">
@@ -348,8 +348,7 @@ export default function JobSheet() {
         {error && <p className="mt-3 rounded-lg bg-red-500/15 px-3 py-2 text-sm text-red-300">{error}</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 flex gap-3 border-t border-white/10 bg-black px-4 py-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}>
-        <Button variant="ghost" className="flex-1" onClick={() => navigate(back)}>Cancel</Button>
+      <div className="fixed inset-x-0 bottom-0 border-t border-white/10 bg-black px-4 py-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }}>
         {confirmSkip && (
           <div className="mb-3 rounded-xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-100">
             <p className="font-bold">Before you submit</p>
@@ -358,9 +357,12 @@ export default function JobSheet() {
             <div className="mt-2 flex gap-2"><button type="button" onClick={() => setConfirmSkip(null)} className="flex-1 rounded-lg border border-white/20 py-2 text-xs font-semibold text-white">Go back</button><button type="button" onClick={submit} className="flex-1 rounded-lg bg-white/10 py-2 text-xs font-semibold text-white">Submit without them</button></div>
           </div>
         )}
+        <div className="flex gap-3">
+        <Button variant="ghost" className="flex-1" onClick={() => navigate(back)}>Cancel</Button>
         <Button className="flex-[2]" disabled={!ok || busy} onClick={submit}>
           {busy ? 'Submitting…' : editing ? 'Update job sheet' : continuing ? `Submit - return ${fmtDay(f.next_date).toLowerCase()}` : 'Submit job sheet'}
         </Button>
+        </div>
       </div>
     </div>
   )

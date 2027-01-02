@@ -104,7 +104,7 @@ export default function OfficeLayout() {
 
         <div className="border-t border-white/10 p-4">
           <p className="text-sm font-semibold text-white">{profile?.full_name}</p>
-          <p className="accent mb-3 text-xs capitalize">{isGroupOwner ? 'Group owner' : `${role} · ${division?.name ?? ''}`}</p>
+          <p className="accent mb-3 text-xs capitalize">{isGroupOwner ? 'Group owner' : isAll ? 'All teams' : `${role} · ${division?.name ?? ''}`}</p>
           <button onClick={() => { signOut(); navigate('/login') }}
             className="w-full rounded-lg border border-white/15 py-2 text-xs font-semibold text-white/70 hover:bg-white/5">
             Sign out

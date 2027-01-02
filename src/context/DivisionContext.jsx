@@ -33,7 +33,9 @@ export function DivisionProvider({ children }) {
     return s.divisions.filter((d) => mine.includes(d.id) && d.active)
   }, [s, profile])
 
-  const canSeeAll = Boolean(profile?.is_group_owner) && divisions.length > 1
+  // The whole-group view: the owner, or anyone who runs the office in every team they belong to
+  // (Francesca, Lewis), so they can see both businesses at once.
+  const canSeeAll = divisions.length > 1 && (Boolean(profile?.is_group_owner) || divisions.every((d) => ['admin', 'manager'].includes(roleIn(s, profile, d.id))))
 
   const divisionId = useMemo(() => {
     if (!profile) return null
